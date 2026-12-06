@@ -1,0 +1,231 @@
+// Detects barcode scanners that act as a keyboard (USB "HID" or wireless).
+//
+// A scanner "types" a whole code within a few milliseconds per key; a person
+// types far slower. Characters are read from the physical key (event.code),
+// so the result is the same whatever language the Windows keyboard is set to.
+
+import { cleanBarcode } from '../core/barcode';
+import { toLatinDigits } from '../core/text';
+
+export type ScanHandler = (code: string) => boolean | void;
+
+const US_SHIFTED: Record<string, [string, string]> = {
+  Backquote: ['`', '~'],
+  Minus: ['-', '_'],
+  Equal: ['=', '+'],
+  BracketLeft: ['[', '{'],
+  BracketRight: [']', '}'],
+  Backslash: ['\\', '|'],
+  Semicolon: [';', ':'],
+  Quote: ["'", '"'],
+  Comma: [',', '<'],
+  Period: ['.', '>'],
+  Slash: ['/', '?'],
+  Space: [' ', ' '],
+};
+const DIGIT_SHIFTED = [')', '!', '@', '#', '$', '%', '^', '&', '*', '('];
+const NUMPAD: Record<string, string> = {
+  NumpadDecimal: '.',
+  NumpadDivide: '/',
+  NumpadMultiply: '*',
+  NumpadSubtract: '-',
+  NumpadAdd: '+',
+};
+
+/** Character a key produces on a US keyboard, independent of the active layout. */
+export function charFromEvent(e: Pick<KeyboardEvent, 'code' | 'key' | 'shiftKey' | 'getModifierState'>): string | null {
+  const code = e.code;
+  const caps = typeof e.getModifierState === 'function' && e.getModifierState('CapsLock');
+  if (/^Key[A-Z]$/.test(code)) {
+    const upper = e.shiftKey !== caps;
+    const ch = code.slice(3);
+    return upper ? ch : ch.toLowerCase();
+  }
+  if (/^Digit\d$/.test(code)) {
+    const d = Number(code.slice(5));
+    return e.shiftKey ? DIGIT_SHIFTED[d] : String(d);
+  }
+  if (/^Numpad\d$/.test(code)) return code.slice(6);
+  if (NUMPAD[code]) return NUMPAD[code];
+  if (US_SHIFTED[code]) return US_SHIFTED[code][e.shiftKey ? 1 : 0];
+  // Some scanners send keys without a physical code; fall back to the key value.
+  if (e.key && e.key.length === 1) return toLatinDigits(e.key);
+  return null;
+}
+
+export interface ScannerOptions {
+  /** Max average milliseconds between keys for a burst to count as a scan. */
+  maxAvgGap: number;
+  /** A gap larger than this starts a new burst. */
+  resetGap: number;
+  /** Minimum length of a scan that ends with Enter/Tab. */
+  minLength: number;
+  /** Minimum length of a scan without a terminating key. */
+  minLengthNoSuffix: number;
+  /** Silence after the last key that ends a scan without Enter/Tab. */
+  idleEnd: number;
+}
+
+export const DEFAULT_SCANNER_OPTIONS: ScannerOptions = {
+  maxAvgGap: 35,
+  resetGap: 60,
+  minLength: 3,
+  minLengthNoSuffix: 6,
+  idleEnd: 90,
+};
+
+interface Burst {
+  chars: string[];
+  times: number[];
+  target: HTMLInputElement | HTMLTextAreaElement | null;
+  valueBefore: string;
+  selStart: number | null;
+}
+
+function editable(el: EventTarget | null): HTMLInputElement | HTMLTextAreaElement | null {
+  if (!el || typeof HTMLInputElement === 'undefined') return null;
+  if (el instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit', 'range', 'file'].includes(el.type)) return el;
+  if (el instanceof HTMLTextAreaElement) return el;
+  return null;
+}
+
+export class ScannerService {
+  private handlers: ScanHandler[] = [];
+  private burst: Burst | null = null;
+  private idleTimer: ReturnType<typeof setTimeout> | null = null;
+  private opts: ScannerOptions;
+  private attached = false;
+  /** Last scans, newest first, for the scanner test screen. */
+  public history: { code: string; at: number; avgGap: number; suffix: string }[] = [];
+  public onAnyScan: ((info: { code: string; avgGap: number; suffix: string }) => void) | null = null;
+
+  constructor(opts: Partial<ScannerOptions> = {}) {
+    this.opts = { ...DEFAULT_SCANNER_OPTIONS, ...opts };
+  }
+
+  attach(target: Window = window): void {
+    if (this.attached) return;
+    this.attached = true;
+    target.addEventListener('keydown', this.onKeyDown, true);
+  }
+
+  detach(target: Window = window): void {
+    target.removeEventListener('keydown', this.onKeyDown, true);
+    this.attached = false;
+  }
+
+  /** The newest handler gets scans first; returning true stops older ones. */
+  push(handler: ScanHandler): () => void {
+    this.handlers.push(handler);
+    return () => {
+      this.handlers = this.handlers.filter((h) => h !== handler);
+    };
+  }
+
+  /** Lets tests and the camera scanner feed a code as if it was scanned. */
+  emit(raw: string, avgGap = 0, suffix = 'manual'): void {
+    const code = cleanBarcode(raw);
+    if (!code) return;
+    this.history.unshift({ code, at: Date.now(), avgGap, suffix });
+    this.history = this.history.slice(0, 20);
+    this.onAnyScan?.({ code, avgGap, suffix });
+    for (let i = this.handlers.length - 1; i >= 0; i--) {
+      if (this.handlers[i](code) === true) return;
+    }
+  }
+
+  private avgGap(b: Burst): number {
+    if (b.times.length < 2) return Infinity;
+    return (b.times[b.times.length - 1] - b.times[0]) / (b.times.length - 1);
+  }
+
+  private clearIdle(): void {
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    this.idleTimer = null;
+  }
+
+  private restoreTarget(b: Burst): void {
+    let t = b.target;
+    if (!t) {
+      // Nothing was focused when the scan began, but a screen may have moved the
+      // focus into a field during the burst (the sale screen does). The scanned
+      // characters were then appended to that field: take them off its end.
+      const active = editable(typeof document === 'undefined' ? null : document.activeElement);
+      if (!active || !active.isConnected) return;
+      const n = b.chars.length;
+      if (active.value.length >= n) {
+        const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(active), 'value')?.set;
+        setter?.call(active, active.value.slice(0, active.value.length - n));
+        active.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      return;
+    }
+    if (!t.isConnected) return;
+    // Remove the characters the scanner typed into the focused field.
+    if (t.value !== b.valueBefore) {
+      const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(t), 'value')?.set;
+      setter?.call(t, b.valueBefore);
+      t.dispatchEvent(new Event('input', { bubbles: true }));
+      if (b.selStart !== null) {
+        try {
+          t.setSelectionRange(b.selStart, b.selStart);
+        } catch {
+          /* some input types do not support selection */
+        }
+      }
+    }
+  }
+
+  private finish(suffix: string): boolean {
+    const b = this.burst;
+    this.burst = null;
+    this.clearIdle();
+    if (!b) return false;
+    const code = b.chars.join('');
+    const gap = this.avgGap(b);
+    const minLen = suffix === 'none' ? this.opts.minLengthNoSuffix : this.opts.minLength;
+    if (code.length < minLen || gap > this.opts.maxAvgGap) return false;
+    this.restoreTarget(b);
+    this.emit(code, Math.round(gap * 10) / 10, suffix);
+    return true;
+  }
+
+  private onKeyDown = (e: KeyboardEvent): void => {
+    if (e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
+    const now = e.timeStamp || performance.now();
+
+    if (e.key === 'Enter' || e.key === 'Tab' || e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Tab') {
+      if (this.burst && now - this.burst.times[this.burst.times.length - 1] <= this.opts.resetGap) {
+        if (this.finish(e.key === 'Tab' ? 'tab' : 'enter')) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      } else {
+        this.burst = null;
+      }
+      return;
+    }
+
+    const ch = charFromEvent(e);
+    if (ch === null) return;
+
+    const b = this.burst;
+    if (!b || now - b.times[b.times.length - 1] > this.opts.resetGap) {
+      const target = editable(e.target);
+      this.burst = {
+        chars: [ch],
+        times: [now],
+        target,
+        valueBefore: target?.value ?? '',
+        selStart: target?.selectionStart ?? null,
+      };
+    } else {
+      b.chars.push(ch);
+      b.times.push(now);
+    }
+    this.clearIdle();
+    this.idleTimer = setTimeout(() => this.finish('none'), this.opts.idleEnd);
+  };
+}
+
+export const scanner = new ScannerService();

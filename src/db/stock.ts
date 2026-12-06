@@ -42,7 +42,7 @@ export async function receiveStock(lines: ReceiptLine[], supplier: string, note:
       const p = await db.products.get(l.productId);
       if (!p) fail('missing', `«${l.name}» نەدۆزرایەوە`);
       const cost = l.unitCost !== null ? averageCost(p.stockMilli, p.cost, l.qtyMilli, l.unitCost) : p.cost;
-      await put(db.products, { ...p, stockMilli: p.stockMilli + l.qtyMilli, cost, expiry: nextExpiry(p, l.expiry), updatedAt: now });
+      await put(db.products, { ...p, stockMilli: p.stockMilli + l.qtyMilli, stockTracked: true, cost, expiry: nextExpiry(p, l.expiry), updatedAt: now });
       await put(db.stockMoves, {
         id: newId(),
         productId: p.id,
@@ -128,14 +128,18 @@ export async function applyCount(countId: string, actor: Actor): Promise<void> {
     let changed = 0;
     for (const l of count.lines) {
       const delta = l.countedMilli - l.expectedMilli;
-      if (delta === 0) continue;
       const p = await db.products.get(l.productId);
       if (!p) continue;
+      if (delta === 0) {
+        if (!p.stockTracked) await put(db.products, { ...p, stockTracked: true, updatedAt: now });
+        continue;
+      }
       changed++;
-      await put(db.products, { ...p, stockMilli: p.stockMilli + delta, updatedAt: now });
+      await put(db.products, { ...p, stockMilli: p.stockMilli + delta, stockTracked: true, updatedAt: now });
       await put(db.stockMoves, { id: newId(), productId: p.id, deltaMilli: delta, type: 'count', refId: count.id, at: now, userId: actor.id, unitCost: p.cost || null });
     }
-    await put(db.counts, { ...count, status: 'applied', appliedAt: now, appliedBy: actor.name });
+    const applied: StockCount = { ...count, status: 'applied', appliedAt: now, appliedBy: actor.name };
+    await put(db.counts, applied);
     await audit(actor, 'stock_count', `ژماردنی کۆگا جێبەجێ کرا (${changed} جیاوازی)`, { countId, lines: count.lines.length, changed });
   });
 }
@@ -144,7 +148,8 @@ export async function cancelCount(countId: string, actor: Actor): Promise<void> 
   await db.transaction('rw', [db.counts, db.audit, db.outbox], async () => {
     const count = await db.counts.get(countId);
     if (!count || count.status !== 'open') return;
-    await put(db.counts, { ...count, status: 'cancelled' });
+    const cancelled: StockCount = { ...count, status: 'cancelled' };
+    await put(db.counts, cancelled);
     await audit(actor, 'stock_count_cancel', 'ژماردنی کۆگا هەڵوەشێنرایەوە', { countId });
   });
 }

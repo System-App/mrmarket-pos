@@ -276,12 +276,8 @@ export async function createReturn(input: CreateReturnInput): Promise<ReturnDoc>
       await put(db.returns, doc);
 
       const returnedTotal = sale.returnedTotal + total;
-      await put(db.sales, {
-        ...sale,
-        lines,
-        returnedTotal,
-        status: fullyReturned ? 'returned' : 'partial-return',
-      });
+      const updatedSale: Sale = { ...sale, lines, returnedTotal, status: fullyReturned ? 'returned' : 'partial-return' };
+      await put(db.sales, updatedSale);
 
       for (const rl of returnLines) {
         if (!rl.restock || !rl.productId) continue;

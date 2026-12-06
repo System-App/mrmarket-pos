@@ -37,6 +37,9 @@ export interface Product {
   unit: Unit;
   /** Stock in thousandths of a piece, or grams. */
   stockMilli: number;
+  /** True once the stock was entered (initial stock, receiving or a count).
+   *  Products learned at the till start untracked, so they raise no stock alerts. */
+  stockTracked: boolean;
   minStockMilli: number;
   /** Nearest expiry date, 'YYYY-MM-DD'. */
   expiry: string | null;

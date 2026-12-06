@@ -97,7 +97,7 @@ export const DATA_TABLES = [
 export type DataTable = (typeof DATA_TABLES)[number];
 
 /** Meta keys that belong to this laptop only and are never restored onto another. */
-export const LOCAL_META_KEYS = new Set(['deviceId', 'lastBackupAt', 'lastBackupError', 'syncCursor', 'syncState']);
+export const LOCAL_META_KEYS = new Set(['deviceId', 'lastBackupAt', 'lastBackupReason', 'lastBackupError', 'syncCursor', 'syncState', 'currentCart']);
 
 export let db = new MRDatabase(__DB_NAMESPACE__);
 

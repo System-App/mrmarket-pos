@@ -59,11 +59,12 @@ async function validateBarcode(b: BarcodeInput, ignoreProductId?: string): Promi
 export async function createProduct(
   input: ProductInput,
   barcodes: BarcodeInput[],
-  initialStockMilli: number,
+  /** null = stock not entered (the product stays untracked). */
+  initialStockMilli: number | null,
   actor: Actor,
 ): Promise<Product> {
   validateProduct(input);
-  if (!Number.isSafeInteger(initialStockMilli) || initialStockMilli < 0) fail('stock', 'بڕی کۆگا هەڵەیە');
+  if (initialStockMilli !== null && (!Number.isSafeInteger(initialStockMilli) || initialStockMilli < 0)) fail('stock', 'بڕی کۆگا هەڵەیە');
   const now = Date.now();
   const product: Product = {
     id: newId(),
@@ -73,7 +74,8 @@ export async function createProduct(
     price: input.price,
     cost: input.cost,
     unit: input.unit,
-    stockMilli: initialStockMilli,
+    stockMilli: initialStockMilli ?? 0,
+    stockTracked: initialStockMilli !== null,
     minStockMilli: input.minStockMilli,
     expiry: input.expiry,
     active: input.active,
@@ -97,7 +99,7 @@ export async function createProduct(
     }
     await put(db.products, product);
     for (const row of rows) await put(db.barcodes, row);
-    if (initialStockMilli > 0) {
+    if (initialStockMilli !== null && initialStockMilli > 0) {
       const move: StockMove = {
         id: newId(),
         productId: product.id,
