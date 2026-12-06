@@ -1,3 +1,4 @@
+import { formatIQD as iqd } from '../core/money';
 import { businessDateOf, type WorkSchedule } from '../core/businessDay';
 import { db, newId, nextNumber } from './db';
 import { assertInt, audit, fail, put, type Actor } from './common';
@@ -32,7 +33,7 @@ export async function openShift(openingCash: number, actor: Actor, schedule: Wor
       totals: null,
     };
     await put(db.shifts, shift);
-    await audit(actor, 'shift_open', `شەفتی ${shift.number} کرایەوە بە ${openingCash}`, { shiftId: shift.id, openingCash });
+    await audit(actor, 'shift_open', `شەفتی ${shift.number} کرایەوە بە ${iqd(openingCash)}`, { shiftId: shift.id, openingCash });
   });
   return shift;
 }
@@ -100,7 +101,7 @@ export async function closeShift(
       totals,
     };
     await put(db.shifts, closed);
-    await audit(actor, 'shift_close', `شەفتی ${shift.number} داخرا، جیاوازی ${difference}`, {
+    await audit(actor, 'shift_close', `شەفتی ${shift.number} داخرا، ${difference === 0 ? 'پارەکە ڕێک بوو' : `${difference < 0 ? 'کەمی' : 'زیادەی'} ${iqd(Math.abs(difference))}`}`, {
       shiftId,
       expected,
       countedCash,

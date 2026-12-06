@@ -1,5 +1,6 @@
 import { sha256Hex } from '../core/crypto';
 import { DATA_TABLES, LOCAL_META_KEYS, SCHEMA_VERSION, db, type DataTable, type MetaRow } from './db';
+import { repairCounters } from './integrity';
 
 export const BACKUP_FORMAT = 'mrmarket-backup';
 export const BACKUP_FORMAT_VERSION = 1;
@@ -25,7 +26,12 @@ export class BackupError extends Error {
 
 /** Reads every data table in one read transaction, so the snapshot is consistent. */
 export async function snapshotData(): Promise<Record<DataTable, unknown[]>> {
-  const tables = DATA_TABLES.map((t) => db.table(t));
+  return (await snapshotWithSeq()).data;
+}
+
+/** Snapshot plus the last outbox number it contains (cloud sync continues after it). */
+export async function snapshotWithSeq(): Promise<{ data: Record<DataTable, unknown[]>; outboxSeq: number }> {
+  const tables = [...DATA_TABLES.map((t) => db.table(t)), db.outbox];
   return db.transaction('r', tables, async () => {
     const data = {} as Record<DataTable, unknown[]>;
     for (const name of DATA_TABLES) {
@@ -33,7 +39,8 @@ export async function snapshotData(): Promise<Record<DataTable, unknown[]>> {
       if (name === 'meta') rows = (rows as MetaRow[]).filter((r) => !LOCAL_META_KEYS.has(r.key));
       data[name] = rows;
     }
-    return data;
+    const last = await db.outbox.orderBy('seq').last();
+    return { data, outboxSeq: last?.seq ?? 0 };
   });
 }
 
@@ -47,8 +54,8 @@ async function gunzip(bytes: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-export async function buildBackup(): Promise<{ bytes: Uint8Array; envelope: Omit<BackupEnvelope, 'data'> }> {
-  const data = await snapshotData();
+export async function buildBackup(): Promise<{ bytes: Uint8Array; envelope: Omit<BackupEnvelope, 'data'>; outboxSeq: number }> {
+  const { data, outboxSeq } = await snapshotWithSeq();
   const dataJson = JSON.stringify(data);
   const counts: Record<string, number> = {};
   for (const name of DATA_TABLES) counts[name] = data[name].length;
@@ -64,7 +71,7 @@ export async function buildBackup(): Promise<{ bytes: Uint8Array; envelope: Omit
   // The data is written last and verbatim, so the checksum covers exactly these bytes.
   const json = `${JSON.stringify(head).slice(0, -1)},"data":${dataJson}}`;
   const bytes = await gzip(new TextEncoder().encode(json));
-  return { bytes, envelope: head };
+  return { bytes, envelope: head, outboxSeq };
 }
 
 /** Parses and verifies a backup file. Throws BackupError with a Kurdish message if anything is wrong. */
@@ -114,6 +121,7 @@ export async function restoreEnvelope(env: BackupEnvelope): Promise<void> {
     }
     for (const r of keepMeta) await db.meta.put(r);
   });
+  await repairCounters();
 }
 
 export function backupSummary(env: Pick<BackupEnvelope, 'counts'>): { products: number; sales: number; customers: number; users: number } {

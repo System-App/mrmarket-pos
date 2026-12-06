@@ -26,7 +26,7 @@ import { scanner } from '../../services/scanner';
 import { sounds } from '../../services/sound';
 import { actor, has, refreshShift, requirePermission } from '../session';
 import { currentUser, openShift, settings, toast, errorMessage, confirmAction } from '../state';
-import { categories, lookupBarcode, quickProducts, searchProducts, catalogVersion } from '../catalog';
+import { categories, categoryOf, lookupBarcode, quickProducts, searchProducts, catalogVersion } from '../catalog';
 import {
   addToCart,
   cart,
@@ -57,6 +57,7 @@ import {
   WeightDialog,
 } from './SaleDialogs';
 import { printReceipt } from '../../services/print';
+import { navigate } from '../router';
 
 type DialogState =
   | { kind: 'pay'; credit: boolean }
@@ -173,6 +174,12 @@ function SaleView() {
       return;
     }
     const hit = lookupBarcode(code);
+    const receipt = /^S(\d{1,9})$/i.exec(code);
+    if (!hit && receipt) {
+      // A receipt barcode: open that sale (for a return or a reprint).
+      navigate(`/history?sale=${receipt[1]}`);
+      return;
+    }
     if (priceMode) {
       setPriceMode(false);
       setDialog({ kind: 'price', product: hit?.product ?? null, code });
@@ -420,7 +427,13 @@ function SaleView() {
                     <div class="grow">
                       <div style={{ fontWeight: 700 }}>{p.name}</div>
                       <div class="hint">
-                        کۆگا: <Qty milli={p.stockMilli} unit={p.unit} />
+                        {p.stockTracked ? (
+                          <>
+                            کۆگا: <Qty milli={p.stockMilli} unit={p.unit} />
+                          </>
+                        ) : (
+                          categoryOf(p.categoryId)?.name ?? ''
+                        )}
                       </div>
                     </div>
                     <b>

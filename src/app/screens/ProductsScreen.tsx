@@ -25,7 +25,7 @@ import { buildXlsx } from '../../core/xlsx';
 import { actor, has, requestApproval } from '../session';
 import { settings, toast, errorMessage, confirmAction, isManager, businessDate } from '../state';
 import { allProducts, barcodesOf, catalogVersion, categories, categoryOf, lookupBarcode, refreshProducts } from '../catalog';
-import { navigate, route } from '../router';
+import { navigate, queryParam, route } from '../router';
 import { Dialog, Empty, Field, Money, MoneyInput, Num, NumPad, Qty, applyPadKey } from '../components/ui';
 import { ProductBadge } from '../components/ProductBadge';
 import { ProductEditor } from './ProductEditor';
@@ -64,6 +64,7 @@ export function ProductsScreen() {
 type Filter = 'all' | 'low' | 'out' | 'nobarcode' | 'expiring' | 'inactive' | 'quick';
 
 export function stockClass(p: Product): string {
+  if (!p.stockTracked) return '';
   if (p.stockMilli <= 0) return 'red';
   if (p.minStockMilli > 0 && p.stockMilli <= p.minStockMilli) return 'yellow';
   return 'green';
@@ -72,7 +73,10 @@ export function stockClass(p: Product): string {
 function ProductList() {
   const [q, setQ] = useState('');
   const [cat, setCat] = useState<string>('');
-  const [filter, setFilter] = useState<Filter>('all');
+  const [filter, setFilter] = useState<Filter>(() => {
+    const f = queryParam('filter') as Filter | null;
+    return f && ['all', 'low', 'out', 'nobarcode', 'expiring', 'inactive', 'quick'].includes(f) ? f : 'all';
+  });
   const [limit, setLimit] = useState(150);
   const [edit, setEdit] = useState<Product | 'new' | null>(null);
   const [damage, setDamage] = useState<Product | null>(null);
@@ -87,8 +91,8 @@ function ProductList() {
       .filter((p) => {
         if (filter === 'inactive' ? p.active : !p.active) return false;
         if (cat && p.categoryId !== cat) return false;
-        if (filter === 'low' && !(p.minStockMilli > 0 && p.stockMilli <= p.minStockMilli && p.stockMilli > 0)) return false;
-        if (filter === 'out' && p.stockMilli > 0) return false;
+        if (filter === 'low' && !(p.stockTracked && p.minStockMilli > 0 && p.stockMilli <= p.minStockMilli && p.stockMilli > 0)) return false;
+        if (filter === 'out' && !(p.stockTracked && p.stockMilli <= 0)) return false;
         if (filter === 'nobarcode' && barcodesOf(p.id).length > 0) return false;
         if (filter === 'quick' && !p.quick) return false;
         if (filter === 'expiring' && !(p.expiry && daysBetween(today, p.expiry) <= warnDays)) return false;
@@ -226,9 +230,13 @@ function ProductList() {
                     </td>
                     {has('viewCost') && <td class="end">{p.cost ? <Money value={p.cost} /> : '—'}</td>}
                     <td class="end">
-                      <span class={`badge ${stockClass(p)}`}>
-                        <Qty milli={p.stockMilli} unit={p.unit} />
-                      </span>
+                      {p.stockTracked ? (
+                        <span class={`badge ${stockClass(p)}`}>
+                          <Qty milli={p.stockMilli} unit={p.unit} />
+                        </span>
+                      ) : (
+                        <span class="badge" title="کۆگای ئەم کاڵایە هێشتا تۆمار نەکراوە (وەرگرتن یان ژماردن)">نەژمێردراو</span>
+                      )}
                     </td>
                     <td>
                       {p.expiry ? (

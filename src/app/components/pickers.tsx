@@ -3,8 +3,8 @@
 // Native <input type=date|time> follows the Windows locale, so it is not used.
 import { useState } from 'preact/hooks';
 import { CalendarDays, ChevronLeft, ChevronRight, X } from 'lucide-preact';
-import { addDays, dateFromYmd, formatDate, formatHHMM, pad2, parseHHMM, ymdOf } from '../../core/dates';
-import { Dialog } from './ui';
+import { addDays, dateFromYmd, formatDate, formatHHMM, pad2, parseHHMM, WEEKDAY_NAMES, weekdayOf, ymdOf } from '../../core/dates';
+import { Dialog, Num } from './ui';
 
 export const MONTH_NAMES = [
   'کانوونی دووەم',
@@ -158,6 +158,45 @@ export function DateInput({
         />
       )}
     </>
+  );
+}
+
+/** A business date with previous / next day buttons. */
+export function DayNav({ value, onChange, max }: { value: string; onChange: (v: string) => void; max?: string }) {
+  const [open, setOpen] = useState(false);
+  const next = addDays(value, 1);
+  return (
+    <div class="day-nav">
+      <button type="button" class="btn soft icon" aria-label="ڕۆژی پێشوو" onClick={() => onChange(addDays(value, -1))}>
+        <ChevronRight size={20} />
+      </button>
+      <button type="button" class="btn soft day-nav-date" onClick={() => setOpen(true)}>
+        <CalendarDays size={18} />
+        <span>
+          {WEEKDAY_NAMES[weekdayOf(value)]} <Num>{formatDate(value)}</Num>
+        </span>
+      </button>
+      <button type="button" class="btn soft icon" aria-label="ڕۆژی داهاتوو" disabled={max !== undefined && next > max} onClick={() => onChange(next)}>
+        <ChevronLeft size={20} />
+      </button>
+      {max !== undefined && value !== max && (
+        <button type="button" class="btn ghost sm" onClick={() => onChange(max)}>
+          ئەمڕۆ
+        </button>
+      )}
+      {open && (
+        <CalendarDialog
+          title="هەڵبژاردنی ڕۆژ"
+          value={value}
+          max={max}
+          onPick={(v) => {
+            onChange(v);
+            setOpen(false);
+          }}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </div>
   );
 }
 

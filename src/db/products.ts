@@ -1,3 +1,4 @@
+import { formatIQD as iqd } from '../core/money';
 import { checkBarcode, isInternalBarcode, makeInternalBarcode } from '../core/barcode';
 import { cleanText, normalizeForSearch } from '../core/text';
 import { db, newId, nextNumber } from './db';
@@ -147,7 +148,7 @@ export async function updateProduct(id: string, input: ProductInput, actor: Acto
     };
     await put(db.products, updated);
     if (before.price !== updated.price) {
-      await audit(actor, 'price_change', `نرخی «${updated.name}» گۆڕدرا: ${before.price} ← ${updated.price}`, {
+      await audit(actor, 'price_change', `نرخی «${updated.name}» گۆڕدرا: ${iqd(before.price)} ← ${iqd(updated.price)}`, {
         productId: id,
         before: before.price,
         after: updated.price,

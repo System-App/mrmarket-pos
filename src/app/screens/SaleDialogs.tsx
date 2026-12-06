@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Banknote, CircleAlert, HandCoins, PackagePlus, Printer, Scale, Search, ShieldCheck, Tag, Trash2, UserRound } from 'lucide-preact';
+import { Banknote, CircleAlert, HandCoins, PackagePlus, Printer, Scale, Search, ShieldCheck, Tag, Trash2, UserPlus, UserRound } from 'lucide-preact';
 import { parseCustomerCard } from '../../core/barcode';
 import { formatNumber, formatQty, lineTotal, parseQtyToMilli, quickCashOptions, roundToStep } from '../../core/money';
 import { matchesQuery, normalizeForSearch, toLatinDigits } from '../../core/text';
@@ -16,6 +16,7 @@ import { addOpenPrice, cart, cartApprovals, cartDiscount, cartSubtotal, cartTota
 import { ProductBadge } from '../components/ProductBadge';
 import { Avatar, Dialog, Field, Money, MoneyInput, Num, NumPad, PinEntry, Qty, Segmented, Spinner, Switch, applyPadKey } from '../components/ui';
 import { ProductEditor } from './ProductEditor';
+import { CustomerEditor } from './CustomersScreen';
 import { formatTime12 } from '../../core/dates';
 
 // ---------------------------------------------------------------- Payment
@@ -31,6 +32,7 @@ export function PayDialog({ credit, onClose, onDone }: { credit: boolean; onClos
   const [creditApproval, setCreditApproval] = useState<null | { action: string; byId: string; byName: string; at: number }>(null);
   const [busy, setBusy] = useState(false);
   const [print, setPrint] = useState(settings.value.printing.printByDefault);
+  const [newCustomer, setNewCustomer] = useState(false);
   const s = settings.value;
 
   useEffect(() => {
@@ -241,9 +243,27 @@ export function PayDialog({ credit, onClose, onDone }: { credit: boolean; onClos
                 </div>
               ) : (
                 <>
-                  <div class="input-wrap">
-                    <Search size={18} />
-                    <input class="input" placeholder="ناو یان ژمارەی مۆبایل، یان کارتەکە سکان بکە" value={search} onInput={(e) => setSearch((e.target as HTMLInputElement).value)} data-autofocus />
+                  <div class="row">
+                    <div class="input-wrap grow">
+                      <Search size={18} />
+                      <input class="input" placeholder="ناو یان ژمارەی مۆبایل، یان کارتەکە سکان بکە" value={search} onInput={(e) => setSearch((e.target as HTMLInputElement).value)} data-autofocus />
+                    </div>
+                    <button
+                      class="btn soft"
+                      title="کڕیاری نوێ"
+                      onClick={async () => {
+                        if (currentUser.value?.role !== 'manager') {
+                          try {
+                            await requestApproval('customer_create', 'زیادکردنی کڕیاری قەرز');
+                          } catch {
+                            return;
+                          }
+                        }
+                        setNewCustomer(true);
+                      }}
+                    >
+                      <UserPlus size={18} /> نوێ
+                    </button>
                   </div>
                   <div class="card" style={{ maxHeight: 230, overflowY: 'auto' }}>
                     {filtered.length === 0 && <div class="empty" style={{ padding: 20 }}>هیچ کڕیارێک نەدۆزرایەوە</div>}
@@ -317,6 +337,18 @@ export function PayDialog({ credit, onClose, onDone }: { credit: boolean; onClos
           )}
         </div>
       </div>
+      {newCustomer && (
+        <CustomerEditor
+          customer={null}
+          onClose={() => setNewCustomer(false)}
+          onSaved={(c) => {
+            setNewCustomer(false);
+            setCustomers((all) => [...all, c].sort((a, b) => a.name.localeCompare(b.name)));
+            setCustomer(c);
+            setOverLimit(null);
+          }}
+        />
+      )}
     </Dialog>
   );
 }
@@ -706,7 +738,7 @@ export function PriceCheckDialog({ product, code, onClose }: { product: Product 
             {product.unit === 'kg' && <span style={{ fontSize: 18 }}> / کیلۆ</span>}
           </div>
           <div class="muted">
-            کۆگا: <Qty milli={product.stockMilli} unit={product.unit} />
+            کۆگا: {product.stockTracked ? <Qty milli={product.stockMilli} unit={product.unit} /> : 'نەژمێردراو'}
           </div>
         </div>
       ) : (

@@ -5,10 +5,15 @@ import { formatNumber, formatQty, parseAmount } from '../../core/money';
 import { toLatinDigits } from '../../core/text';
 import type { Unit } from '../../db/types';
 
-export function Money({ value, currency = true, class: cls }: { value: number; currency?: boolean; class?: string }) {
+/**
+ * An amount in dinars. `sign` puts + or − inside the number (so it reads
+ * "−4,500" in right-to-left text too).
+ */
+export function Money({ value, currency = true, class: cls, sign }: { value: number; currency?: boolean; class?: string; sign?: boolean }) {
+  const prefix = sign ? (value > 0 ? '+' : value < 0 ? '−' : '') : '';
   return (
     <span class={cls}>
-      <bdi class="num">{formatNumber(value)}</bdi>
+      <bdi class="num">{prefix + formatNumber(sign ? Math.abs(value) : value)}</bdi>
       {currency && <span> د.ع</span>}
     </span>
   );
@@ -27,8 +32,17 @@ export function Num({ children }: { children: ComponentChildren }) {
   return <bdi class="num">{children}</bdi>;
 }
 
+/**
+ * First letter of a name for avatars. A lone "ه" looks like the vowel "ە",
+ * so it is shown in its joining form (هـ) to read as H.
+ */
+export function initialOf(name: string): string {
+  const c = name.trim().charAt(0) || '؟';
+  return c === 'ه' || c === 'ھ' ? 'ه\u200d' : c;
+}
+
 export function Avatar({ name, color, size }: { name: string; color: string; size?: number }) {
-  const letter = name.trim().charAt(0) || '؟';
+  const letter = initialOf(name);
   const style = size ? { width: size, height: size, fontSize: size * 0.42, background: color } : { background: color };
   return (
     <span class="avatar" style={style}>

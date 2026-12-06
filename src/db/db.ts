@@ -97,7 +97,22 @@ export const DATA_TABLES = [
 export type DataTable = (typeof DATA_TABLES)[number];
 
 /** Meta keys that belong to this laptop only and are never restored onto another. */
-export const LOCAL_META_KEYS = new Set(['deviceId', 'lastBackupAt', 'lastBackupReason', 'lastBackupError', 'syncCursor', 'syncState', 'currentCart']);
+export const LOCAL_META_KEYS = new Set([
+  'deviceId',
+  'lastBackupAt',
+  'lastBackupReason',
+  'lastBackupError',
+  'syncCursor',
+  'syncState',
+  'syncBase',
+  'syncHashes',
+  'syncFullDay',
+  'syncUid',
+  'currentCart',
+]);
+
+/** Writes to the outbox are switched on while cloud sync is enabled. */
+export const tracking = { active: false };
 
 export let db = new MRDatabase(__DB_NAMESPACE__);
 
@@ -119,7 +134,7 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'light',
   printing: { enabled: false, paperWidth: 80, printByDefault: true, showLogo: true },
   backup: { intervalMinutes: 10, keepDaily: 30, keepMonthly: 12 },
-  sync: { enabled: false, firebase: null, storeId: 'main', deviceEmail: '' },
+  sync: { enabled: false, firebase: null, storeId: 'main', deviceEmail: '', managerUid: '' },
 };
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
@@ -144,6 +159,10 @@ export async function getMeta<T>(key: string): Promise<T | undefined> {
 
 export async function setMeta(key: string, value: unknown): Promise<void> {
   await db.meta.put({ key, value });
+  // Shared settings travel to the cloud like any other change; laptop-only keys stay here.
+  if (tracking.active && !LOCAL_META_KEYS.has(key)) {
+    await db.outbox.add({ at: Date.now(), table: 'meta', op: 'put', key, row: { key, value }, sent: 0 });
+  }
 }
 
 /** Next number of a counter (sales, returns, shifts...). Must run inside a transaction that includes `meta`. */

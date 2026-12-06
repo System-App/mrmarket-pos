@@ -15,7 +15,8 @@ import {
   Wallet,
 } from 'lucide-preact';
 import { formatDate, formatTime12 } from '../core/dates';
-import { currentUser, initialized, openShift, returnUser, settings, updateReady, clockWarning, businessDate, isManager } from './state';
+import { closingTimeOf } from '../core/businessDay';
+import { currentUser, initialized, openShift, returnUser, settings, updateReady, clockWarning, businessDate, isManager, now } from './state';
 import { has, lock, startIdleWatch, stepBack, refreshShift } from './session';
 import { route, navigate, startsWith } from './router';
 import { loadCatalog } from './catalog';
@@ -215,6 +216,7 @@ function Shell() {
             </button>
           </div>
         )}
+        <ShiftBanner />
         {updateReady.value && isManager.value && (
           <div class="banner info">
             وەشانێکی نوێی سیستەمەکە ئامادەیە.
@@ -225,6 +227,40 @@ function Shell() {
         )}
         {screen}
       </main>
+    </div>
+  );
+}
+
+/** Reminds to close the shift near closing time, or when it was left open from an earlier day. */
+function ShiftBanner() {
+  const shift = openShift.value;
+  if (!shift || startsWith('/shift')) return null;
+  if (shift.businessDate < businessDate.value) {
+    return (
+      <div class="banner bad">
+        <Wallet size={18} /> شەفتی <bdi class="num">{shift.number}</bdi> هی ڕۆژی <bdi class="num">{formatDate(shift.businessDate)}</bdi>ە و هێشتا دانەخراوە.
+        <button class="btn sm danger" style={{ marginInlineStart: 'auto' }} onClick={() => navigate('/shift')}>
+          داخستنی شەفت
+        </button>
+      </div>
+    );
+  }
+  const closeAt = closingTimeOf(shift.businessDate, settings.value.schedule);
+  const before = settings.value.reminders.closeMinutesBefore * 60_000;
+  if (before <= 0 || now.value < closeAt - before) return null;
+  return (
+    <div class="banner warn">
+      <Wallet size={18} />
+      {now.value < closeAt ? (
+        <>
+          کاتی داخستن نزیکە (<bdi class="num">{formatTime12(closeAt)}</bdi>). لە کۆتاییدا شەفت دابخە و پارەکە بژمێرە.
+        </>
+      ) : (
+        <>کاتی داخستنی مارکێت تێپەڕیوە. شەفت دابخە و پارەکە بژمێرە.</>
+      )}
+      <button class="btn sm soft" style={{ marginInlineStart: 'auto' }} onClick={() => navigate('/shift')}>
+        داخستنی شەفت
+      </button>
     </div>
   );
 }

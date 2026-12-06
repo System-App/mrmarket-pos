@@ -1,5 +1,5 @@
 import { computed, signal } from '@preact/signals';
-import { DEFAULT_SETTINGS, getMeta, mergeSettings, setMeta } from '../db/db';
+import { DEFAULT_SETTINGS, getMeta, mergeSettings, setMeta, tracking } from '../db/db';
 import type { Settings, Shift, User } from '../db/types';
 import type { Approval } from '../db/types';
 import { businessDateOf } from '../core/businessDay';
@@ -15,6 +15,13 @@ export const online = signal<boolean>(typeof navigator !== 'undefined' ? navigat
 export const updateReady = signal(false);
 export const clockWarning = signal<string | null>(null);
 export const now = signal(Date.now());
+
+/** Chrome's "install app" offer, kept so the settings page can show an install button. */
+export interface InstallPromptEvent extends Event {
+  prompt(): Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+export const installPrompt = signal<InstallPromptEvent | null>(null);
 
 export const businessDate = computed(() => businessDateOf(now.value, settings.value.schedule));
 export const isManager = computed(() => currentUser.value?.role === 'manager');
@@ -38,6 +45,8 @@ export async function updateSettings(patch: (s: Settings) => Settings): Promise<
 }
 
 function applySettingsSideEffects(s: Settings): void {
+  // Record changes for the cloud from the very first write once sync is on.
+  tracking.active = s.sync.enabled && !!s.sync.firebase;
   configureSound(s.sound.enabled, s.sound.volume);
   const dark = s.theme === 'dark' || (s.theme === 'auto' && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';

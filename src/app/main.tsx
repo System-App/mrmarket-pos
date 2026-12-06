@@ -1,12 +1,15 @@
 import '../styles/app.css';
 import { render } from 'preact';
 import { App, DuplicateWindow } from './App';
-import { initialized, loadSettings, now, online, clockWarning } from './state';
+import { initialized, installPrompt, loadSettings, now, online, clockWarning, type InstallPromptEvent } from './state';
 import { isInitialized } from '../db/users';
 import { scanner } from '../services/scanner';
 import { startUpdateWatch } from '../services/updates';
 import { db } from '../db/db';
 import { formatDateTime } from '../core/dates';
+import { installStylePx } from './stylePx';
+
+installStylePx();
 
 async function holdSingleInstance(): Promise<boolean> {
   // Two windows writing at once could confuse the cart and the cash count.
@@ -50,6 +53,11 @@ async function boot(): Promise<void> {
   scanner.attach();
   startUpdateWatch();
 
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    installPrompt.value = e as InstallPromptEvent;
+  });
+  window.addEventListener('appinstalled', () => (installPrompt.value = null));
   window.addEventListener('online', () => (online.value = true));
   window.addEventListener('offline', () => (online.value = false));
   setInterval(() => (now.value = Date.now()), 15_000);

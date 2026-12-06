@@ -10,7 +10,8 @@ export interface Actor {
 export const SYSTEM_ACTOR: Actor = { id: 'system', name: 'سیستەم' };
 
 /** When cloud sync is on, every write is also queued in the outbox. */
-export const tracking = { active: false };
+export { tracking } from './db';
+import { tracking } from './db';
 
 export class DomainError extends Error {
   constructor(

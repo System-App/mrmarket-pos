@@ -316,5 +316,5 @@ export interface Settings {
   theme: 'light' | 'dark' | 'auto';
   printing: { enabled: boolean; paperWidth: 58 | 80; printByDefault: boolean; showLogo: boolean };
   backup: { intervalMinutes: number; keepDaily: number; keepMonthly: number };
-  sync: { enabled: boolean; firebase: FirebaseWebConfig | null; storeId: string; deviceEmail: string };
+  sync: { enabled: boolean; firebase: FirebaseWebConfig | null; storeId: string; deviceEmail: string; managerUid: string };
 }

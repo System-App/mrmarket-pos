@@ -30,5 +30,13 @@ export function match(pattern: string, path = route.value): Record<string, strin
 }
 
 export function startsWith(prefix: string, path = route.value): boolean {
-  return path === prefix || path.startsWith(prefix + '/');
+  const p = path.split('?')[0];
+  return p === prefix || p.startsWith(prefix + '/');
+}
+
+/** Reads ?name=value from the current hash route. */
+export function queryParam(name: string, path = route.value): string | null {
+  const q = path.split('?')[1];
+  if (!q) return null;
+  return new URLSearchParams(q).get(name);
 }

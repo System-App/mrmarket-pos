@@ -1,0 +1,55 @@
+/** Kurdish names for audit log actions (the log viewer and the controls report). */
+export const AUDIT_LABELS: Record<string, string> = {
+  system_setup: 'دامەزراندنی سیستەم',
+  login: 'چوونەژوورەوە',
+  lock: 'قفڵکردن',
+  pin_change: 'گۆڕینی PIN',
+  pin_lockout: 'PINی هەڵە (5 جار)',
+  pin_recovery: 'گۆڕینی PIN بە کلیلی گەڕاندنەوە',
+  user_create: 'بەکارهێنەری نوێ',
+  user_update: 'گۆڕینی بەکارهێنەر',
+  user_activate: 'چالاککردنی بەکارهێنەر',
+  user_deactivate: 'ڕاگرتنی بەکارهێنەر',
+  product_create: 'کاڵای نوێ',
+  product_update: 'گۆڕینی کاڵا',
+  price_change: 'گۆڕینی نرخ',
+  cost_change: 'گۆڕینی نرخی کڕین',
+  barcode_add: 'زیادکردنی بارکۆد',
+  barcode_remove: 'لابردنی بارکۆد',
+  quick_order: 'ڕیزکردنی دوگمەی خێرا',
+  discount: 'داشکاندن',
+  price_override: 'گۆڕینی نرخ لە فرۆشتن',
+  open_price: 'کاڵای گشتی',
+  approval: 'ڕەزامەندی بەڕێوەبەر',
+  line_removed: 'لابردنی کاڵا لە سەبەتە',
+  cart_cleared: 'هەڵوەشاندنەوەی سەبەتە',
+  return: 'گەڕاندنەوە',
+  shift_open: 'کردنەوەی شەفت',
+  shift_close: 'داخستنی شەفت',
+  stock_receive: 'وەرگرتنی کاڵا',
+  stock_damage: 'تێکچوو / بەسەرچوو',
+  stock_count: 'ژماردنی کۆگا',
+  stock_count_cancel: 'هەڵوەشاندنەوەی ژماردن',
+  customer_create: 'کڕیاری نوێ',
+  customer_freeze: 'ڕاگرتنی هەژماری کڕیار',
+  customer_unfreeze: 'کردنەوەی هەژماری کڕیار',
+  customer_active: 'لابردن/گەڕاندنەوەی کڕیار',
+  debt_limit: 'گۆڕینی سنووری قەرز',
+  debt_payment: 'پارەدانەوەی قەرز',
+  debt_writeoff: 'بەخشینی قەرز',
+  debt_opening: 'قەرزی پێشوو',
+  settings_change: 'گۆڕینی ڕێکخستن',
+  backup_restore: 'گەڕاندنەوە لە باک-ئەپ',
+  sync_enable: 'چالاککردنی مۆبایل',
+  sync_disable: 'ڕاگرتنی مۆبایل',
+  integrity_fix: 'چاککردنی خۆکاری',
+  category_change: 'گۆڕینی پۆلەکان',
+  recovery_key: 'کلیلی گەڕاندنەوەی نوێ',
+};
+
+/** Actions that matter for loss prevention. */
+export const CONTROL_ACTIONS = ['discount', 'price_override', 'open_price', 'line_removed', 'cart_cleared', 'return', 'approval', 'debt_writeoff', 'debt_limit', 'price_change', 'stock_damage', 'stock_count', 'pin_lockout'];
+
+export function auditLabel(action: string): string {
+  return AUDIT_LABELS[action] ?? action;
+}

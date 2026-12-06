@@ -1,3 +1,4 @@
+import { formatIQD as iqd } from '../core/money';
 import { businessDateOf, type WorkSchedule } from '../core/businessDay';
 import { daysBetween } from '../core/dates';
 import { cleanText, normalizeForSearch, toLatinDigits } from '../core/text';
@@ -48,7 +49,7 @@ export async function createCustomer(input: CustomerInput, actor: Actor): Promis
       updatedAt: now,
     };
     await put(db.customers, customer);
-    await audit(actor, 'customer_create', `کڕیاری «${name}» بە سنووری ${input.limit} زیاد کرا`, { customerId: customer.id, limit: input.limit });
+    await audit(actor, 'customer_create', `کڕیاری «${name}» بە سنووری ${iqd(input.limit)} زیاد کرا`, { customerId: customer.id, limit: input.limit });
   });
   return customer;
 }
@@ -63,7 +64,7 @@ export async function updateCustomer(id: string, input: CustomerInput, actor: Ac
     next = { ...c, name, nameNorm: normalizeForSearch(name), phone: cleanPhone(input.phone), note: input.note.trim(), limit: input.limit, updatedAt: Date.now() };
     await put(db.customers, next);
     if (c.limit !== next.limit) {
-      await audit(actor, 'debt_limit', `سنووری قەرزی «${name}» گۆڕدرا: ${c.limit} ← ${next.limit}`, { customerId: id, before: c.limit, after: next.limit });
+      await audit(actor, 'debt_limit', `سنووری قەرزی «${name}» گۆڕدرا: ${iqd(c.limit)} ← ${iqd(next.limit)}`, { customerId: id, before: c.limit, after: next.limit });
     }
   });
   return next;
@@ -133,18 +134,18 @@ async function addDebtTx(
 
 export async function recordPayment(customerId: string, amount: number, actor: Actor, shiftId: string, note: string, schedule: WorkSchedule): Promise<DebtTx> {
   assertInt(amount, 'بڕی پارە', 1);
-  return addDebtTx(customerId, 'payment', -amount, actor, shiftId, note, schedule, 'debt_payment', (c) => `«${c.name}» ${amount} قەرزی دایەوە`);
+  return addDebtTx(customerId, 'payment', -amount, actor, shiftId, note, schedule, 'debt_payment', (c) => `«${c.name}» ${iqd(amount)} قەرزی دایەوە`);
 }
 
 export async function writeOffDebt(customerId: string, amount: number, reason: string, actor: Actor, schedule: WorkSchedule): Promise<DebtTx> {
   assertInt(amount, 'بڕ', 1);
   if (!reason.trim()) fail('reason', 'هۆکاری بەخشین پێویستە');
-  return addDebtTx(customerId, 'writeoff', -amount, actor, null, reason, schedule, 'debt_writeoff', (c) => `${amount} لە قەرزی «${c.name}» بەخشرا`);
+  return addDebtTx(customerId, 'writeoff', -amount, actor, null, reason, schedule, 'debt_writeoff', (c) => `${iqd(amount)} لە قەرزی «${c.name}» بەخشرا`);
 }
 
 export async function addOpeningDebt(customerId: string, amount: number, note: string, actor: Actor, schedule: WorkSchedule): Promise<DebtTx> {
   assertInt(amount, 'بڕ', 1);
-  return addDebtTx(customerId, 'opening', amount, actor, null, note || 'قەرزی پێشوو', schedule, 'debt_opening', (c) => `قەرزی پێشووی «${c.name}» تۆمار کرا: ${amount}`);
+  return addDebtTx(customerId, 'opening', amount, actor, null, note || 'قەرزی پێشوو', schedule, 'debt_opening', (c) => `قەرزی پێشووی «${c.name}» تۆمار کرا: ${iqd(amount)}`);
 }
 
 export interface StatementRow extends DebtTx {

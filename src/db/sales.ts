@@ -1,3 +1,4 @@
+import { formatIQD as iqd } from '../core/money';
 import { businessDateOf, type WorkSchedule } from '../core/businessDay';
 import { db, newId, nextNumber } from './db';
 import { assertInt, audit, fail, put, type Actor } from './common';
@@ -136,7 +137,7 @@ export async function completeSale(input: CompleteSaleInput): Promise<Sale> {
       }
 
       if (input.discount > 0) {
-        await audit(input.actor, 'discount', `داشکاندنی ${input.discount} لە فرۆشتنی ${sale.number}`, {
+        await audit(input.actor, 'discount', `داشکاندنی ${iqd(input.discount)} لە فرۆشتنی ${sale.number}`, {
           saleId: sale.id,
           amount: input.discount,
           shiftId: input.shiftId,
@@ -152,7 +153,7 @@ export async function completeSale(input: CompleteSaleInput): Promise<Sale> {
           });
         }
         if (!l.productId) {
-          await audit(input.actor, 'open_price', `کاڵای گشتی «${l.name}» بە ${l.total}`, { saleId: sale.id, amount: l.total, shiftId: input.shiftId });
+          await audit(input.actor, 'open_price', `کاڵای گشتی «${l.name}» بە ${iqd(l.total)}`, { saleId: sale.id, amount: l.total, shiftId: input.shiftId });
         }
       }
       for (const a of input.approvals) {
@@ -314,7 +315,7 @@ export async function createReturn(input: CreateReturnInput): Promise<ReturnDoc>
         await put(db.customers, { ...customer, balance: customer.balance - debtReduce, updatedAt: now });
       }
 
-      await audit(input.actor, 'return', `گەڕاندنەوەی ${total} لە فرۆشتنی ${sale.number}`, {
+      await audit(input.actor, 'return', `گەڕاندنەوەی ${iqd(total)} لە فرۆشتنی ${sale.number}`, {
         returnId: doc.id,
         saleId: sale.id,
         total,
@@ -332,7 +333,7 @@ export async function createReturn(input: CreateReturnInput): Promise<ReturnDoc>
 /** Records that a scanned line was removed from the cart (anti-theft log). */
 export async function logRemovedLine(actor: Actor, shiftId: string | null, line: CartLine, approvedBy: Approval | null): Promise<void> {
   await db.transaction('rw', [db.audit, db.outbox], () =>
-    audit(actor, 'line_removed', `«${line.name}» لە سەبەتە لابرا (${line.total})`, {
+    audit(actor, 'line_removed', `«${line.name}» لە سەبەتە لابرا (${iqd(line.total)})`, {
       shiftId,
       productId: line.productId,
       amount: line.total,
@@ -343,7 +344,7 @@ export async function logRemovedLine(actor: Actor, shiftId: string | null, line:
 
 export async function logClearedCart(actor: Actor, shiftId: string | null, lines: CartLine[], approvedBy: Approval | null): Promise<void> {
   await db.transaction('rw', [db.audit, db.outbox], () =>
-    audit(actor, 'cart_cleared', `سەبەتەیەکی ${lines.length} دێڕی هەڵوەشێنرایەوە (${cartSubtotal(lines)})`, {
+    audit(actor, 'cart_cleared', `سەبەتەیەکی ${lines.length} دێڕی هەڵوەشێنرایەوە (${iqd(cartSubtotal(lines))})`, {
       shiftId,
       amount: cartSubtotal(lines),
       lines: lines.map((l) => ({ name: l.name, total: l.total })),

@@ -43,3 +43,29 @@ export async function verifyIntegrity(): Promise<IntegrityReport> {
   });
   return report;
 }
+
+/**
+ * Sets every number counter to at least the highest number in use, so new
+ * sales, returns, shifts and internal barcodes never repeat an old number
+ * (needed after restoring from the cloud, where counters are not replayed).
+ */
+export async function repairCounters(): Promise<void> {
+  const maxOf = async (table: 'sales' | 'returns' | 'shifts' | 'receipts') => (await db.table(table).orderBy('number').last())?.number ?? 0;
+  const internal = (await db.barcodes.toArray())
+    .filter((b) => b.internal && /^20\d{11}$/.test(b.code))
+    .reduce((m, b) => Math.max(m, Number(b.code.slice(2, 12))), 0);
+  const wanted: Record<string, number> = {
+    sale: await maxOf('sales'),
+    return: await maxOf('returns'),
+    shift: await maxOf('shifts'),
+    receipt: await maxOf('receipts'),
+    internalBarcode: internal,
+  };
+  await db.transaction('rw', [db.meta], async () => {
+    for (const [name, max] of Object.entries(wanted)) {
+      const key = `counter:${name}`;
+      const row = await db.meta.get(key);
+      if (((row?.value as number | undefined) ?? 0) < max) await db.meta.put({ key, value: max });
+    }
+  });
+}

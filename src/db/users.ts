@@ -201,3 +201,14 @@ export async function resetPinWithRecovery(recoveryKey: string, managerId: strin
   );
   return true;
 }
+
+/** Replaces the recovery key (the old one stops working). Returns the new key, shown once. */
+export async function regenerateRecoveryKey(actor: Actor): Promise<string> {
+  const key = generateRecoveryKey();
+  const hash = await hashSecret(normalizeRecoveryKey(key));
+  await db.transaction('rw', [db.meta, db.audit, db.outbox], async () => {
+    await setMeta('recovery', hash);
+    await audit(actor, 'recovery_key', 'کلیلی گەڕاندنەوەی نوێ دروست کرا');
+  });
+  return key;
+}
