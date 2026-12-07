@@ -3,26 +3,38 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>MR Market — دامەزراندن لەسەر لاپتۆپ</title>
+    <title>دامەزراندنی MR Market لەسەر لاپتۆپ</title>
     <link rel="icon" href="../favicon.ico" />
     <style>
       @font-face { font-family: 'Vazirmatn'; src: url('../fonts/Vazirmatn-wght.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
-      :root { --navy: #00246c; --blue: #0033a6; --orange: #fd7e03; --bg: #f2f4f9; --text: #0f1a33; --muted: #4a5878; }
+      @font-face { font-family: 'MR Kufi'; src: url('../fonts/NotoKufiArabic-arabic-wght.woff2') format('woff2'); font-weight: 100 900; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC; }
+      @font-face { font-family: 'MR Kufi'; src: url('../fonts/NotoKufiArabic-latin-wght.woff2') format('woff2'); font-weight: 100 900; font-display: swap; unicode-range: U+0000-00FF; }
+      @font-face { font-family: 'MR Figures'; src: url('../fonts/Baloo2-latin-wght.woff2') format('woff2'); font-weight: 400 800; font-display: swap; unicode-range: U+0030-0039; }
+      :root { --navy: #00246c; --navy-3: #0b2f80; --blue: #0033a6; --orange: #fd7e03; --bg: #edf1f8; --text: #0e1a3c; --muted: #46527a; --border: #dfe5ef; }
       * { box-sizing: border-box; }
       body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Vazirmatn', 'Segoe UI', Tahoma, sans-serif; line-height: 1.8; }
-      header { background: linear-gradient(135deg, var(--navy), var(--blue)); color: #fff; padding: 28px 20px 70px; text-align: center; }
-      header img { width: 150px; }
-      header h1 { margin: 6px 0 0; font-size: 26px; }
-      main { max-width: 860px; margin: -50px auto 40px; padding: 0 16px; display: flex; flex-direction: column; gap: 16px; }
-      .card { background: #fff; border-radius: 18px; padding: 22px; box-shadow: 0 6px 24px rgba(15, 26, 51, 0.08); }
-      h2 { margin: 0 0 8px; font-size: 20px; display: flex; align-items: center; gap: 10px; }
-      .n { width: 34px; height: 34px; border-radius: 50%; background: var(--orange); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; flex: none; }
-      .btn { display: inline-flex; align-items: center; gap: 8px; background: var(--orange); color: #fff; text-decoration: none; font-weight: 800; padding: 12px 22px; border-radius: 14px; font-size: 17px; }
-      .btn.blue { background: var(--blue); }
+      header { background: radial-gradient(90% 120% at 50% 20%, #1450da 0%, var(--navy) 55%, #001a52 100%); color: #fff; padding: 26px 20px 30px; text-align: center; box-shadow: inset 0 -4px 0 var(--orange); }
+      header img { width: 150px; filter: drop-shadow(0 16px 20px rgba(0, 0, 0, 0.35)); }
+      header h1 { margin: 6px 0 0; font-size: 26px; font-family: 'MR Kufi', 'Vazirmatn', sans-serif; }
+      .awning-wrap { filter: drop-shadow(0 3px 2px rgba(0, 30, 90, 0.16)); }
+      .awning {
+        --w: 34px; --body: 14px; --drop: 9px;
+        height: calc(var(--body) + var(--drop));
+        background: linear-gradient(180deg, rgba(0, 18, 64, 0.32) 0, rgba(0, 18, 64, 0) 7px), linear-gradient(90deg, #fff 0 25%, var(--orange) 25% 75%, #fff 75%) 50% 0 / calc(var(--w) * 2) 100% repeat-x;
+        -webkit-mask: radial-gradient(ellipse calc(var(--w) / 2) var(--drop) at 50% var(--body), #000 calc(100% - 0.7px), transparent) 50% 0 / var(--w) 100% repeat-x, linear-gradient(#000 0 0) 0 0 / 100% calc(var(--body) + 0.5px) no-repeat;
+        mask: radial-gradient(ellipse calc(var(--w) / 2) var(--drop) at 50% var(--body), #000 calc(100% - 0.7px), transparent) 50% 0 / var(--w) 100% repeat-x, linear-gradient(#000 0 0) 0 0 / 100% calc(var(--body) + 0.5px) no-repeat;
+      }
+      main { max-width: 860px; margin: 22px auto 40px; padding: 0 16px; display: flex; flex-direction: column; gap: 14px; }
+      .card { background: #fff; border-radius: 16px; padding: 22px; border: 1px solid var(--border); }
+      h2 { margin: 0 0 8px; font-size: 19px; display: flex; align-items: center; gap: 12px; font-family: 'MR Kufi', 'Vazirmatn', sans-serif; color: var(--navy); }
+      .n { width: 36px; height: 36px; border-radius: 12px; background: var(--orange); color: #fff; display: inline-flex; align-items: center; justify-content: center; font: 800 19px 'MR Figures', 'Vazirmatn', sans-serif; flex: none; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.18); }
+      .btn { display: inline-flex; align-items: center; gap: 8px; background: linear-gradient(180deg, #f97b05, #e56900); color: #fff; text-decoration: none; font-weight: 800; padding: 13px 24px; border-radius: 14px; font-size: 17px; box-shadow: 0 3px 0 #b85200, 0 10px 20px -6px rgba(238, 112, 0, 0.45); }
+      .btn:active { transform: translateY(3px); box-shadow: none; }
+      .btn.blue { background: linear-gradient(180deg, #0b44c8, var(--blue)); box-shadow: 0 3px 0 #00185a; }
       code, .ltr { direction: ltr; unicode-bidi: isolate; font-family: Consolas, monospace; background: #eef2fb; padding: 1px 6px; border-radius: 6px; }
       ol, ul { margin: 6px 0; padding-inline-start: 22px; }
       .muted { color: var(--muted); }
-      .warn { background: #fff5d6; border-radius: 12px; padding: 10px 14px; }
+      .warn { background: #fff6d6; color: #6e5100; border-radius: 12px; padding: 10px 14px; }
     </style>
   </head>
   <body>
@@ -31,6 +43,7 @@
       <h1>دامەزراندنی MR Market لەسەر لاپتۆپ</h1>
       <div>تەنها یەکجار، نزیکەی 5 خولەک</div>
     </header>
+    <div class="awning-wrap" aria-hidden="true"><div class="awning"></div></div>
     <main>
       <section class="card">
         <h2><span class="n">1</span> فایلی دامەزراندن</h2>
@@ -79,7 +92,7 @@
         <p><a class="btn blue" href="../m/">کردنەوەی ئەپی مۆبایل</a></p>
       </section>
 
-      <p class="muted" style="text-align: center">MR Market · <a href="../">کردنەوەی سیستەمەکە</a></p>
+      <p class="muted" style="text-align: center"><a href="../">کردنەوەی سیستەمی MR Market</a></p>
     </main>
   </body>
 </html>

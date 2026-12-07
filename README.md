@@ -43,4 +43,21 @@ No secrets are stored in this repository. The Firebase web settings are entered
 in the app (Settings → Mobile) and kept on the laptop; access is controlled by
 Firestore rules (`firebase/firestore.rules`) limited to two accounts.
 
-Font: [Vazirmatn](https://github.com/rastikerdar/vazirmatn) (SIL Open Font License, see `public/fonts/Vazirmatn-OFL.txt`).
+## Design
+
+The look is built from the MR Market logo: the total on the sale screen is the
+shop sign (navy with an orange rim) with the striped awning under it, buttons
+stand on a "lip" and sink when pressed, and the colours are named after the
+logo. The plan and the reasons behind it are in `design/DESIGN.md`.
+
+`node scripts/design-shots.mjs [width] [height] [scenes…]` (with `npm run dev`
+running) builds a demo market and photographs every main screen for review;
+`THEME=dark` does the same in the dark theme.
+
+## Fonts
+
+All SIL Open Font License 1.1; the licences are in `public/fonts/`.
+
+- [Vazirmatn](https://github.com/rastikerdar/vazirmatn) for all running text.
+- [Noto Kufi Arabic](https://github.com/notofonts/arabic) for headings.
+- [Baloo 2](https://github.com/EkType/Baloo2) for the big money figures and the MR mark.

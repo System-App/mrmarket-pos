@@ -24,6 +24,7 @@ import { loadCatalog } from './catalog';
 import { restoreCart } from './cart';
 import { ApprovalHost, ConfirmHost, ToastHost } from './components/hosts';
 import { Avatar } from './components/ui';
+import { BrandMark } from './components/Brand';
 import { backupStatus, startBackupScheduler, runBackup } from '../services/backupService';
 import { syncState, startSync } from '../services/sync';
 import { applyUpdate } from '../services/updates';
@@ -169,7 +170,7 @@ function Shell() {
   return (
     <div class="shell">
       <nav class="rail" aria-label="بەشەکان">
-        <img class="rail-logo" src="./icons/logo-360.webp" alt="MR Market" />
+        <BrandMark class="rail-mark" />
         {NAV.filter((n) => !n.show || n.show()).map((n) => (
           <button key={n.path} class={`rail-item ${section === n.path ? 'active' : ''}`} onClick={() => navigate(n.path)}>
             <n.icon size={24} />

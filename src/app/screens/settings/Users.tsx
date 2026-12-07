@@ -60,7 +60,7 @@ export function UsersSettings() {
                     {!u.active && <span class="badge red">ڕاگیراو</span>}
                   </div>
                   <div class="hint">
-                    {u.role === 'manager' ? 'هەموو دەسەڵاتەکان' : `${count} دەسەڵات${u.permissions.discount ? ` · داشکاندن تا ${u.maxDiscountPercent}%` : ''}`}
+                    {u.role === 'manager' ? 'هەموو دەسەڵاتەکان' : `${count} دەسەڵات${u.permissions.discount ? `، داشکاندن تا ${u.maxDiscountPercent}%` : ''}`}
                   </div>
                 </div>
                 <button class="btn soft sm" onClick={() => setEditing(u)}>

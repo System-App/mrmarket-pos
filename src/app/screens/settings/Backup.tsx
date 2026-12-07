@@ -57,8 +57,7 @@ export function BackupSettings() {
             {st.message}
             {st.lastAt && (
               <>
-                {' '}
-                · دوایین باک-ئەپ: <Num>{formatDateTime(st.lastAt)}</Num>
+                ، دوایین باک-ئەپ: <Num>{formatDateTime(st.lastAt)}</Num>
                 {reason && <> ({REASONS[reason] ?? reason})</>}
               </>
             )}

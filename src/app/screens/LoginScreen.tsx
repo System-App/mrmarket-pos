@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { KeyRound, Lock } from 'lucide-preact';
-import { formatDate, formatTime12, ymdOf } from '../../core/dates';
+import { formatDate, formatTime12, weekdayOf, WEEKDAY_NAMES, ymdOf } from '../../core/dates';
 import { db } from '../../db/db';
 import type { User } from '../../db/types';
 import { lockRemainingMs, resetPinWithRecovery } from '../../db/users';
@@ -8,6 +8,7 @@ import { isValidPin, isWeakPin } from '../../core/crypto';
 import { login } from '../session';
 import { settings, toast, now } from '../state';
 import { Avatar, Dialog, Field, PinEntry } from '../components/ui';
+import { Wordmark } from '../components/Brand';
 import { sounds } from '../../services/sound';
 
 function greeting(hour: number): string {
@@ -55,14 +56,17 @@ export function LoginScreen() {
       <div class="login-hero">
         <img src="./icons/logo-900.webp" alt="MR Market" />
         <div class="greet">{greeting(new Date(t).getHours())}</div>
-        <div class="clock">
-          <bdi class="num">{formatTime12(t)}</bdi> · <bdi class="num">{formatDate(ymdOf(new Date(t)))}</bdi>
+        <div class="clock figure">
+          <bdi class="num">{formatTime12(t)}</bdi>
+        </div>
+        <div class="clock-date">
+          {WEEKDAY_NAMES[weekdayOf(ymdOf(new Date(t)))]} <bdi class="num">{formatDate(ymdOf(new Date(t)))}</bdi>
         </div>
       </div>
       <div class="login-panel">
-        <h1 style={{ margin: '0 0 6px', fontSize: 24 }}>{settings.value.market.name}</h1>
-        <p class="muted" style={{ marginTop: 0 }}>
-          <Lock size={14} /> بۆ دەستپێکردن ناوی خۆت هەڵبژێرە
+        <h1 class="login-title">{/^\s*mr\s*market\s*$/i.test(settings.value.market.name) ? <Wordmark /> : settings.value.market.name}</h1>
+        <p class="login-sub">
+          <Lock size={15} /> بۆ دەستپێکردن ناوی خۆت هەڵبژێرە
         </p>
         <div class="user-tiles">
           {users.map((u) => (
@@ -74,7 +78,7 @@ export function LoginScreen() {
                 setError(null);
               }}
             >
-              <Avatar name={u.name} color={u.color} />
+              <Avatar name={u.name} color={u.color} size={58} />
               <span>{u.name}</span>
               <small>{u.role === 'manager' ? 'بەڕێوەبەر' : 'کاشێر'}</small>
             </button>

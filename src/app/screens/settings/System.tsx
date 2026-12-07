@@ -66,7 +66,7 @@ export function SystemSettings() {
         <div class="kv">
           <span>وەشان</span>
           <Num>
-            {__APP_VERSION__} · {formatDateTime(Date.parse(__BUILD_TIME__))}
+            {__APP_VERSION__}، {formatDateTime(Date.parse(__BUILD_TIME__))}
           </Num>
           <span>براوزەر</span>
           <Num>{chromeVersion()}</Num>
@@ -74,12 +74,12 @@ export function SystemSettings() {
           <span>
             <Num>
               {screen.width}×{screen.height}
-            </Num>{' '}
-            · پەنجەرە{' '}
+            </Num>
+            ، پەنجەرە{' '}
             <Num>
               {innerWidth}×{innerHeight}
-            </Num>{' '}
-            · گەورەکردنی ویندۆز <Num>{Math.round(devicePixelRatio * 100)}%</Num>
+            </Num>
+            ، گەورەکردنی ویندۆز <Num>{Math.round(devicePixelRatio * 100)}%</Num>
           </span>
           <span>شاشەی دەستلێدان</span>
           <span>{navigator.maxTouchPoints > 0 ? 'بەڵێ' : 'نەخێر'}</span>
@@ -89,7 +89,7 @@ export function SystemSettings() {
           <span>
             {storage ? (
               <>
-                <Num>{bytes(storage.usage)}</Num> لە <Num>{bytes(storage.quota)}</Num> · {storage.persisted ? <span class="success-text">پارێزراو لە سڕینەوەی خۆکار</span> : <span class="warning-text">پارێزراو نییە</span>}
+                <Num>{bytes(storage.usage)}</Num> لە <Num>{bytes(storage.quota)}</Num>، {storage.persisted ? <span class="success-text">پارێزراو لە سڕینەوەی خۆکار</span> : <span class="warning-text">پارێزراو نییە</span>}
               </>
             ) : (
               '…'
@@ -99,7 +99,7 @@ export function SystemSettings() {
             <>
               <span>داتاکان</span>
               <span>
-                <Num>{formatNumber(counts.sales)}</Num> فرۆشتن · <Num>{formatNumber(counts.products)}</Num> کاڵا · <Num>{formatNumber(counts.customers)}</Num> کڕیار · <Num>{formatNumber(counts.audit)}</Num> تۆماری چاودێری
+                <Num>{formatNumber(counts.sales)}</Num> فرۆشتن، <Num>{formatNumber(counts.products)}</Num> کاڵا، <Num>{formatNumber(counts.customers)}</Num> کڕیار، <Num>{formatNumber(counts.audit)}</Num> تۆماری چاودێری
               </span>
             </>
           )}

@@ -136,11 +136,10 @@ export function MobileSettings() {
             {s.enabled ? st.message : 'کوژاوەیە'}
             {s.enabled && st.lastAt && (
               <>
-                {' '}
-                · دوایین ناردن: <Num>{formatDateTime(st.lastAt)}</Num>
+                ، دوایین ناردن: <Num>{formatDateTime(st.lastAt)}</Num>
               </>
             )}
-            {s.enabled && st.pending > 0 && <> · <Num>{formatNumber(st.pending)}</Num> گۆڕانکاری چاوەڕێن</>}
+            {s.enabled && st.pending > 0 && <>، <Num>{formatNumber(st.pending)}</Num> گۆڕانکاری چاوەڕێن</>}
           </span>
           {s.enabled && (
             <button class="btn sm soft" disabled={!!busy} onClick={() => void run('now', async () => (await import('../../../services/syncEngine')).syncNow(true))}>

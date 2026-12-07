@@ -1,0 +1,48 @@
+/*
+ * Three faces, one job each (see design/DESIGN.md):
+ *   Vazirmatn       — all running text
+ *   MR Kufi         — headings and sign labels (Noto Kufi Arabic)
+ *   MR Figures      — big money figures, digits only (Baloo 2)
+ * All three are SIL OFL 1.1; the licences are in public/fonts.
+ */
+
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('../assets/fonts/Vazirmatn-wght.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+}
+
+@font-face {
+  font-family: 'MR Kufi';
+  src: url('../assets/fonts/NotoKufiArabic-arabic-wght.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+  unicode-range: U+0600-06FF, U+0750-077F, U+200C-200E, U+2010-2011, U+FB50-FDFF, U+FE70-FEFC;
+}
+
+@font-face {
+  font-family: 'MR Kufi';
+  src: url('../assets/fonts/NotoKufiArabic-latin-wght.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+  unicode-range: U+0000-00FF, U+2013-2014, U+2018-201E, U+2022, U+2026, U+2212;
+}
+
+@font-face {
+  font-family: 'MR Figures';
+  src: url('../assets/fonts/Baloo2-latin-wght.woff2') format('woff2');
+  font-weight: 400 800;
+  font-display: block;
+  /* Digits and the marks that sit between them; letters fall back to Vazirmatn. */
+  unicode-range: U+0025, U+002B-002E, U+0030-0039, U+00D7, U+2212;
+}
+
+/* The same Baloo file, for the "MR Market" letters in the mark and wordmark. */
+@font-face {
+  font-family: 'MR Sign';
+  src: url('../assets/fonts/Baloo2-latin-wght.woff2') format('woff2');
+  font-weight: 400 800;
+  font-display: block;
+  unicode-range: U+0020-007E;
+}

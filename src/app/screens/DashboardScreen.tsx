@@ -5,6 +5,8 @@ import {
   ArrowUpRight,
   BellRing,
   CalendarClock,
+  ChartColumn,
+  ChevronLeft,
   CircleCheck,
   HandCoins,
   HardDrive,
@@ -96,40 +98,43 @@ export function DashboardScreen() {
   return (
     <div class="page">
       <div class="page-head">
-        <h1>
+        <h1 class="dash-date">
           {WEEKDAY_NAMES[weekdayOf(today)]} <Num>{formatDate(today)}</Num>
         </h1>
         <div class="grow" />
         <button class="btn soft" onClick={() => navigate('/reports')}>
-          ڕاپۆرتی زیاتر
+          <ChartColumn size={18} /> ڕاپۆرتی زیاتر
         </button>
       </div>
 
       <div class="dash-top">
-        <div class="card dash-hero">
-          <span class="label">فرۆشتنی ئەمڕۆ</span>
-          <div class="hero-value">
-            <span class="num">{formatNumber(sum.net)}</span> <small>د.ع</small>
+        <div class="sign dash-sign">
+          <span class="sign-label">فرۆشتنی ئەمڕۆ</span>
+          <div class="sign-amount figure">
+            <bdi class="num">{formatNumber(sum.net)}</bdi>
+            <span class="cur">د.ع</span>
           </div>
-          <div class="row wrap" style={{ gap: 14 }}>
+          <div class="dash-deltas">
             <Delta label="بە بەراورد بە دوێنێ تا ئەم کاتە" ratio={changeRatio(sum.net, view.yTotal)} />
             <Delta label={`بە بەراورد بە ${WEEKDAY_NAMES[weekdayOf(today)]}ی ڕابردوو`} ratio={changeRatio(sum.net, view.wTotal)} />
           </div>
         </div>
-        <div class="dash-stats">
-          <Tile label="ژمارەی وەسڵ" value={<Num>{formatNumber(sum.count)}</Num>} />
-          <Tile label="تێکڕای هەر وەسڵێک" value={<Money value={sum.avgBasket} />} />
-          {canCost ? (
-            <Tile
-              label="قازانجی ئەمڕۆ"
-              value={<Money value={sum.profit} />}
-              hint={sum.net > 0 && sum.costCoverage < 0.95 ? `تەنها ${Math.round(sum.costCoverage * 100)}%ی فرۆشتن نرخی کڕینی هەیە` : undefined}
-            />
-          ) : (
-            <Tile label="دانەی فرۆشراو" value={<Num>{formatQty(sum.items * 1000)}</Num>} />
-          )}
-          <Tile label="گەڕاندنەوە" value={<Money value={sum.returns} />} tone={sum.returns > 0 ? 'bad' : undefined} />
-        </div>
+        <Alerts customers={data.customers} lastShift={data.lastShift} />
+      </div>
+
+      <div class="card kpi-strip">
+        <Tile label="ژمارەی وەسڵ" value={<Num>{formatNumber(sum.count)}</Num>} />
+        <Tile label="تێکڕای هەر وەسڵێک" value={<Money value={sum.avgBasket} />} />
+        {canCost ? (
+          <Tile
+            label="قازانجی ئەمڕۆ"
+            value={<Money value={sum.profit} />}
+            hint={sum.net > 0 && sum.costCoverage < 0.95 ? `تەنها ${Math.round(sum.costCoverage * 100)}%ی فرۆشتن نرخی کڕینی هەیە` : undefined}
+          />
+        ) : (
+          <Tile label="دانەی فرۆشراو" value={<Num>{formatQty(sum.items * 1000)}</Num>} />
+        )}
+        <Tile label="گەڕاندنەوە" value={<Money value={sum.returns} />} tone={sum.returns > 0 ? 'bad' : undefined} />
       </div>
 
       <div class="dash-grid">
@@ -210,7 +215,6 @@ export function DashboardScreen() {
               )}
             </div>
           </div>
-          <Alerts customers={data.customers} lastShift={data.lastShift} />
         </div>
       </div>
 
@@ -261,24 +265,30 @@ export function DashboardScreen() {
 }
 
 function Delta({ label, ratio }: { label: string; ratio: number | null }) {
-  if (ratio === null) return <span class="hint">{label}: —</span>;
+  if (ratio === null)
+    return (
+      <span class="delta none">
+        <span class="delta-pill">—</span>
+        <span class="delta-label">{label}</span>
+      </span>
+    );
   const up = ratio >= 0;
   return (
     <span class={`delta ${up ? 'up' : 'down'}`} title={label}>
-      {up ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}
-      <span class="num">{Math.abs(Math.round(ratio * 100))}%</span>
-      <span class="hint">{label}</span>
+      <span class="delta-pill">
+        {up ? <ArrowUpRight size={15} /> : <ArrowDownRight size={15} />}
+        <bdi class="num">{Math.abs(Math.round(ratio * 100))}%</bdi>
+      </span>
+      <span class="delta-label">{label}</span>
     </span>
   );
 }
 
 function Tile({ label, value, hint, tone }: { label: string; value: ComponentChildren; hint?: string; tone?: 'bad' }) {
   return (
-    <div class="card stat">
+    <div class="stat">
       <span class="label">{label}</span>
-      <span class={`value ${tone === 'bad' ? 'danger-text' : ''}`} style={{ fontSize: 22 }}>
-        {value}
-      </span>
+      <span class={`value ${tone === 'bad' ? 'danger-text' : ''}`}>{value}</span>
       {hint && <span class="hint">{hint}</span>}
     </div>
   );
@@ -316,20 +326,23 @@ function Alerts({ customers, lastShift }: { customers: { balance: number; limit:
     });
 
   return (
-    <div class="card">
+    <div class="card attention">
       <div class="card-head">
-        <TriangleExclamationPoint size={18} /> <span class="grow">ئاگادارییەکان</span>
+        <TriangleExclamationPoint size={18} /> <span class="grow">پێویستی بە سەرنجە</span>
+        {items.length > 0 && <span class="badge orange">{formatNumber(items.length)}</span>}
       </div>
-      <div>
+      <div class="attention-list">
         {items.length === 0 ? (
-          <div class="list-item muted">
-            <CircleCheck size={18} color="var(--success)" /> هەموو شتێک ڕێکە
+          <div class="attention-ok">
+            <CircleCheck size={28} />
+            <span>هەموو شتێک ڕێکە</span>
           </div>
         ) : (
           items.map((it, i) => (
-            <button key={i} class={`list-item alert-item ${it.tone}`} onClick={() => it.to && navigate(it.to)}>
-              {it.icon}
+            <button key={i} class={`alert-item ${it.tone}`} onClick={() => it.to && navigate(it.to)}>
+              <span class="alert-icon">{it.icon}</span>
               <span class="grow">{it.text}</span>
+              <ChevronLeft size={18} class="alert-go" />
             </button>
           ))
         )}

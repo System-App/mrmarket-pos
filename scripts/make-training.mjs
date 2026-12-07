@@ -135,13 +135,17 @@ async function shoot(step, text, seconds = 6.5) {
 async function card(title, sub, seconds) {
   const html = `<!doctype html><html dir="rtl"><head><meta charset="utf-8"><style>
     @font-face{font-family:V;src:url('${BASE}fonts/Vazirmatn-wght.woff2') format('woff2');font-weight:100 900}
+    @font-face{font-family:K;src:url('${BASE}fonts/NotoKufiArabic-arabic-wght.woff2') format('woff2');font-weight:100 900;unicode-range:U+0600-06FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFC}
+    @font-face{font-family:F;src:url('${BASE}fonts/Baloo2-latin-wght.woff2') format('woff2');font-weight:400 800;unicode-range:U+0030-0039}
     body{margin:0;width:${W}px;height:${H + BAND}px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
-    background:radial-gradient(120% 90% at 50% 0%,#0d47c9 0%,#00246c 55%,#001854 100%);color:#fff;font-family:V,sans-serif}
-    img{width:280px;filter:drop-shadow(0 18px 40px rgba(0,0,0,.45))}h1{margin:8px 0 0;font-size:46px;font-weight:900}
-    p{margin:0;font-size:24px;opacity:.9}.bar{width:90px;height:6px;border-radius:9px;background:#FD7E03;margin-top:8px}</style></head>
-    <body><img src="${BASE}icons/logo-900.webp"><h1>${title}</h1><p>${sub}</p><div class="bar"></div></body></html>`;
+    background:radial-gradient(90% 70% at 50% 34%,#1450da 0%,#00246c 55%,#001a52 100%);color:#fff;font-family:V,sans-serif;position:relative;overflow:hidden}
+    body::after{content:'';position:absolute;inset:auto 0 0;height:10px;background:#FD7E03}
+    img{width:300px;filter:drop-shadow(0 22px 34px rgba(0,0,0,.45))}h1{margin:10px 0 0;font:800 48px K,V,sans-serif}
+    p{margin:0;font-size:24px;opacity:.85}</style></head>
+    <body><img src="${BASE}icons/logo-900.webp"><h1>${title}</h1><p>${sub}</p></body></html>`;
   const p = await ctx.newPage();
   await p.setViewportSize({ width: W, height: H + BAND });
+  await p.goto(BASE + 'setup/index.html'); // same origin, so the web fonts load (fonts need CORS otherwise)
   await p.setContent(html, { waitUntil: 'networkidle' });
   await p.evaluate(() => document.fonts.ready);
   const file = join(WORK, 'shots', `${String(scenes.length).padStart(2, '0')}.jpg`);
@@ -154,16 +158,19 @@ async function card(title, sub, seconds) {
 async function compose() {
   const p = await ctx.newPage();
   await p.setViewportSize({ width: W, height: H + BAND });
+  await p.goto(BASE + 'setup/index.html'); // same origin, so the web fonts load
   for (let i = 0; i < scenes.length; i++) {
     const s = scenes[i];
     if (!s.raw) continue;
     const html = `<!doctype html><html dir="rtl"><head><meta charset="utf-8"><style>
       @font-face{font-family:V;src:url('${BASE}fonts/Vazirmatn-wght.woff2') format('woff2');font-weight:100 900}
+    @font-face{font-family:K;src:url('${BASE}fonts/NotoKufiArabic-arabic-wght.woff2') format('woff2');font-weight:100 900;unicode-range:U+0600-06FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFC}
+    @font-face{font-family:F;src:url('${BASE}fonts/Baloo2-latin-wght.woff2') format('woff2');font-weight:400 800;unicode-range:U+0030-0039}
       body{margin:0;width:${W}px;height:${H + BAND}px;background:#00246c;font-family:V,sans-serif;overflow:hidden}
       .shot{display:block;width:${W}px;height:${H}px}
       .band{height:${BAND}px;display:flex;align-items:center;gap:18px;padding:0 36px;color:#fff;font-size:25px;font-weight:700;line-height:1.55;
         background:linear-gradient(180deg,#00246c,#001854);border-top:4px solid #FD7E03}
-      .n{flex:none;width:54px;height:54px;border-radius:16px;background:#FD7E03;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:900}
+      .n{flex:none;width:54px;height:54px;border-radius:16px;background:#FD7E03;display:flex;align-items:center;justify-content:center;font:800 28px F,V,sans-serif;box-shadow:inset 0 -4px 0 rgba(0,0,0,.2)}
       .logo{flex:none;width:86px;margin-inline-start:auto;opacity:.95}</style></head>
       <body><img class="shot" src="data:image/jpeg;base64,${s.raw}"><div class="band"><div class="n">${s.step}</div><div class="t"></div><img class="logo" src="${BASE}icons/logo-360.webp"></div></body></html>`;
     await p.setContent(html, { waitUntil: 'networkidle' });
@@ -177,7 +184,7 @@ async function compose() {
   await p.close();
 }
 
-await card('فێربوونی فرۆشتن', 'MR Market · ڕێنمایی کاشێر', 4.5);
+await card('فێربوونی فرۆشتن', 'ڕێنمایی کاشێری MR Market', 4.5);
 
 // Login
 await setTime();
@@ -216,11 +223,9 @@ await shoot('5', 'کاڵای بێ بارکۆد (کیسە، نان، پەرداخ
 // Pay
 await page.keyboard.press('F12');
 await wait(500);
+await shoot('6', 'پارەدان (F12): دوگمەی ئەو پارەیەی کڕیار دەیدات دابگرە، وەک 10,000. فرۆشتنەکە یەکسەر تەواو دەبێت.', 7.5);
 await page.getByRole('button', { name: '10,000', exact: true }).click();
-await wait(300);
-await shoot('6', 'پارەدان (F12): ئەو پارەیەی کڕیار دەیدات هەڵبژێرە یان بینووسە. باقی خۆی حیساب دەکرێت.', 7);
-await page.getByRole('button', { name: /تەواوکردنی فرۆشتن/ }).click();
-await wait(700);
+await wait(900);
 await shoot('7', 'باقی بۆ کڕیار بە گەورەیی پیشان دەدرێت. پارەکە بدەرەوە؛ شاشەکە خۆی دادەخرێت.');
 await page.getByRole('button', { name: 'فرۆشتنی نوێ' }).click();
 await wait(400);

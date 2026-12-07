@@ -215,11 +215,11 @@ export function ReportsScreen() {
       </div>
       <div ref={contentRef} class="report-body">
         <div class="report-title">
-          <b>{settings.value.market.name}</b> · {current.label}
+          <b>{settings.value.market.name}</b>، {current.label}
           {current.ranged && (
             <>
-              {' '}
-              · <Num>{rangeLabel}</Num>
+              {'، '}
+              <Num>{rangeLabel}</Num>
             </>
           )}
         </div>
@@ -365,7 +365,7 @@ function SalesReport({ range, exportRef }: { range: Range; exportRef: ExportRef 
                 {
                   label: 'قازانج',
                   value: <Money value={sum.profit} />,
-                  hint: sum.knownRevenue > 0 ? `ڕێژەی قازانج ${Math.round((sum.profit / sum.knownRevenue) * 100)}%${sum.costCoverage < 0.95 ? ` · ${Math.round(sum.costCoverage * 100)}%ی فرۆشتن نرخی کڕینی هەیە` : ''}` : undefined,
+                  hint: sum.knownRevenue > 0 ? `ڕێژەی قازانج ${Math.round((sum.profit / sum.knownRevenue) * 100)}%${sum.costCoverage < 0.95 ? `، ${Math.round(sum.costCoverage * 100)}%ی فرۆشتن نرخی کڕینی هەیە` : ''}` : undefined,
                 },
               ]
             : []),

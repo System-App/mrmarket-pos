@@ -93,13 +93,15 @@ export function PayDialog({ credit, onClose, onDone }: { credit: boolean; onClos
     }
   }
 
-  async function complete() {
+  /** `tendered`: a cash button was tapped, so the sale finishes with that amount at once. */
+  async function complete(tendered?: number) {
     if (busy) return;
     if (mode === 'credit' && !customer) {
       toast('کڕیار هەڵبژێرە', 'error');
       return;
     }
-    if (!enough) {
+    const cashReceived = tendered ?? effectiveReceived;
+    if (cashReceived < cashPart) {
       sounds.error();
       toast('پارەی وەرگیراو کەمە', 'error');
       return;
@@ -112,7 +114,7 @@ export function PayDialog({ credit, onClose, onDone }: { credit: boolean; onClos
       const sale = await completeSale({
         lines: cart.value,
         discount: cartDiscount.value,
-        cashReceived: effectiveReceived,
+        cashReceived,
         creditPart,
         customerId: mode === 'credit' ? customer!.id : null,
         overLimitApproved: !!overLimit,
@@ -133,6 +135,22 @@ export function PayDialog({ credit, onClose, onDone }: { credit: boolean; onClos
       setBusy(false);
     }
   }
+
+  // Enter completes the sale from anywhere in the dialog, except inside another
+  // field or on a focused button (which Enter presses instead).
+  const completeRef = useRef(complete);
+  completeRef.current = complete;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.defaultPrevented || newCustomer) return;
+      const t = e.target as HTMLElement | null;
+      if (t && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(t.tagName)) return;
+      e.preventDefault();
+      void completeRef.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [newCustomer]);
 
   function padKey(k: string) {
     const cur = received === null ? '' : String(received);
@@ -164,13 +182,12 @@ export function PayDialog({ credit, onClose, onDone }: { credit: boolean; onClos
       }
     >
       <div class="pay-grid">
-        <div class="col" style={{ gap: 14 }}>
-          <div>
-            <div class="muted" style={{ fontWeight: 700 }}>
-              کۆی گشتی
-            </div>
-            <div class="pay-total">
-              <bdi class="num">{formatNumber(total)}</bdi> <small style={{ fontSize: 18 }}>د.ع</small>
+        <div class="pay-summary">
+          <div class="pay-due">
+            <span class="pay-due-label">بڕی داواکراو</span>
+            <div class="pay-total figure">
+              <bdi class="num">{formatNumber(total)}</bdi>
+              <span class="cur">د.ع</span>
             </div>
           </div>
           <Segmented
@@ -180,160 +197,195 @@ export function PayDialog({ credit, onClose, onDone }: { credit: boolean; onClos
               setReceived(null);
             }}
             options={[
-              { value: 'cash', label: <><Banknote size={18} /> کاش</> },
-              { value: 'credit', label: <><HandCoins size={18} /> قەرز</> },
+              { value: 'cash', label: <><Banknote size={20} /> کاش</> },
+              { value: 'credit', label: <><HandCoins size={20} /> قەرز</> },
             ]}
           />
-
-          {mode === 'credit' && (
-            <div class="col" style={{ gap: 8 }}>
-              {customer ? (
-                <div class="card card-pad" style={{ padding: 14, background: 'var(--surface-2)' }}>
-                  <div class="row">
-                    <UserRound size={20} />
-                    <b class="grow">{customer.name}</b>
-                    <button class="btn sm soft" onClick={() => { setCustomer(null); setOverLimit(null); }}>
-                      گۆڕین
-                    </button>
-                  </div>
-                  <div class="grid-3" style={{ marginTop: 10, fontSize: 14 }}>
-                    <div>
-                      <div class="hint">قەرزی ئێستا</div>
-                      <b><Money value={customer.balance} /></b>
-                    </div>
-                    <div>
-                      <div class="hint">سنوور</div>
-                      <b><Money value={customer.limit} /></b>
-                    </div>
-                    <div>
-                      <div class="hint">ماوە</div>
-                      <b class={remaining === 0 ? 'danger-text' : 'success-text'}><Money value={remaining} /></b>
-                    </div>
-                  </div>
-                  {customer.frozen && (
-                    <div class="banner bad" style={{ borderRadius: 10, marginTop: 10 }}>
-                      <CircleAlert size={18} /> هەژماری ئەم کڕیارە ڕاگیراوە
-                    </div>
-                  )}
-                  {!customer.frozen && usage >= s.debt.warnPercent / 100 && usage <= 1 && (
-                    <div class="banner warn" style={{ borderRadius: 10, marginTop: 10 }}>
-                      <CircleAlert size={18} /> قەرزی ئەم کڕیارە نزیکی سنوورە
-                    </div>
-                  )}
-                  {total > remaining && !overLimit && (
-                    <div class="col" style={{ marginTop: 10, gap: 8 }}>
-                      <div class="hint">
-                        {remaining > 0 ? (
-                          <>
-                            <Money value={remaining} /> دەچێتە سەر قەرز و <Money value={total - remaining} /> بە کاش دەدرێت.
-                          </>
-                        ) : (
-                          'سنووری قەرز تەواو بووە: هەمووی بە کاش دەدرێت.'
-                        )}
-                      </div>
-                      <button class="btn sm soft" onClick={() => void approveOverLimit()}>
-                        <ShieldCheck size={16} /> ڕێگەپێدانی بەڕێوەبەر بۆ زیاتر لە سنوور
-                      </button>
-                    </div>
-                  )}
-                  {overLimit && (
-                    <div class="badge orange" style={{ marginTop: 10 }}>
-                      <ShieldCheck size={14} /> {overLimit.byName} ڕێگەی دا
-                    </div>
-                  )}
+          {mode === 'credit' && !customer ? (
+            <div class="pay-note soft">
+              <UserRound size={22} />
+              <span>کڕیارەکە هەڵبژێرە، یان کارتەکەی سکان بکە</span>
+            </div>
+          ) : (
+            <div class="pay-lines">
+              {creditPart > 0 && (
+                <div class="pay-line">
+                  <span>دەچێتە سەر قەرز</span>
+                  <span><Money value={creditPart} /></span>
                 </div>
-              ) : (
-                <>
-                  <div class="row">
-                    <div class="input-wrap grow">
-                      <Search size={18} />
-                      <input class="input" placeholder="ناو یان ژمارەی مۆبایل، یان کارتەکە سکان بکە" value={search} onInput={(e) => setSearch((e.target as HTMLInputElement).value)} data-autofocus />
-                    </div>
-                    <button
-                      class="btn soft"
-                      title="کڕیاری نوێ"
-                      onClick={async () => {
-                        if (currentUser.value?.role !== 'manager') {
-                          try {
-                            await requestApproval('customer_create', 'زیادکردنی کڕیاری قەرز');
-                          } catch {
-                            return;
-                          }
-                        }
-                        setNewCustomer(true);
-                      }}
-                    >
-                      <UserPlus size={18} /> نوێ
-                    </button>
-                  </div>
-                  <div class="card" style={{ maxHeight: 230, overflowY: 'auto' }}>
-                    {filtered.length === 0 && <div class="empty" style={{ padding: 20 }}>هیچ کڕیارێک نەدۆزرایەوە</div>}
-                    {filtered.map((c) => (
-                      <button key={c.id} class="list-item" onClick={() => setCustomer(c)}>
-                        <UserRound size={18} />
-                        <div class="grow">
-                          <b>{c.name}</b>
-                          <div class="hint num">{c.phone}</div>
-                        </div>
-                        <div style={{ textAlign: 'end' }}>
-                          <div class="hint">قەرز</div>
-                          <b><Money value={c.balance} /></b>
-                        </div>
-                        {c.frozen && <span class="badge red">ڕاگیراو</span>}
-                      </button>
-                    ))}
-                  </div>
-                </>
+              )}
+              <div class="pay-line">
+                <span>بە کاش</span>
+                <span><Money value={cashPart} /></span>
+              </div>
+              {cashPart > 0 && (
+                <div class="pay-line">
+                  <span>وەرگیرا</span>
+                  <span><Money value={effectiveReceived} /></span>
+                </div>
+              )}
+              {cashPart > 0 && (
+                <div class={`pay-change ${change < 0 ? 'short' : ''}`}>
+                  <span>{change < 0 ? 'کەمە' : 'باقی بۆ کڕیار'}</span>
+                  <span class="figure">
+                    <bdi class="num">{formatNumber(Math.abs(change))}</bdi>
+                    <span class="cur">د.ع</span>
+                  </span>
+                </div>
               )}
             </div>
           )}
-
-          <div class="card card-pad" style={{ padding: 14 }}>
-            {creditPart > 0 && (
-              <div class="pay-line">
-                <span>دەچێتە سەر قەرز</span>
-                <span><Money value={creditPart} /></span>
-              </div>
-            )}
-            <div class="pay-line">
-              <span>بە کاش</span>
-              <span><Money value={cashPart} /></span>
-            </div>
-            <div class="pay-line">
-              <span>وەرگیرا</span>
-              <span><Money value={effectiveReceived} /></span>
-            </div>
-            <div class={`pay-line big ${change < 0 ? 'danger-text' : 'success-text'}`}>
-              <span>{change < 0 ? 'کەمە' : 'باقی'}</span>
-              <span><Money value={Math.abs(change)} /></span>
-            </div>
-          </div>
         </div>
 
-        <div class="col" style={{ gap: 10 }}>
-          {cashPart > 0 ? (
-            <>
+        <div class="pay-entry">
+          {mode === 'credit' &&
+            (customer ? (
+              <div class="pay-customer">
+                <div class="row" style={{ gap: 12 }}>
+                  <Avatar name={customer.name} color="var(--blue)" size={46} />
+                  <div class="grow" style={{ minWidth: 0 }}>
+                    <div class="pay-customer-name">{customer.name}</div>
+                    <div class="hint num">{customer.phone}</div>
+                  </div>
+                  <button class="btn sm soft" onClick={() => { setCustomer(null); setOverLimit(null); }}>
+                    گۆڕین
+                  </button>
+                </div>
+                <CreditMeter balance={customer.balance} adding={creditPart} limit={customer.limit} warnAt={s.debt.warnPercent / 100} />
+                <div class="credit-facts">
+                  <div>
+                    <span>قەرزی ئێستا</span>
+                    <b><Money value={customer.balance} /></b>
+                  </div>
+                  <div>
+                    <span>سنوور</span>
+                    <b><Money value={customer.limit} /></b>
+                  </div>
+                  <div>
+                    <span>ماوە</span>
+                    <b class={remaining === 0 ? 'danger-text' : 'success-text'}><Money value={remaining} /></b>
+                  </div>
+                </div>
+                {customer.frozen && (
+                  <div class="banner bad" style={{ borderRadius: 12 }}>
+                    <CircleAlert size={18} /> هەژماری ئەم کڕیارە ڕاگیراوە
+                  </div>
+                )}
+                {!customer.frozen && usage >= s.debt.warnPercent / 100 && usage <= 1 && (
+                  <div class="banner warn" style={{ borderRadius: 12 }}>
+                    <CircleAlert size={18} /> قەرزی ئەم کڕیارە نزیکی سنوورە
+                  </div>
+                )}
+                {total > remaining && !overLimit && (
+                  <div class="col" style={{ gap: 8 }}>
+                    <div class="hint">
+                      {remaining > 0 ? (
+                        <>
+                          <Money value={remaining} /> دەچێتە سەر قەرز و <Money value={total - remaining} /> بە کاش دەدرێت.
+                        </>
+                      ) : (
+                        'سنووری قەرز تەواو بووە: هەمووی بە کاش دەدرێت.'
+                      )}
+                    </div>
+                    <button class="btn sm soft" onClick={() => void approveOverLimit()}>
+                      <ShieldCheck size={16} /> ڕێگەپێدانی بەڕێوەبەر بۆ زیاتر لە سنوور
+                    </button>
+                  </div>
+                )}
+                {overLimit && (
+                  <div class="badge orange">
+                    <ShieldCheck size={14} /> {overLimit.byName} ڕێگەی دا
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div class="pay-pick">
+                <div class="row">
+                  <div class="input-wrap grow">
+                    <Search size={18} />
+                    <input class="input" placeholder="ناو یان ژمارەی مۆبایل، یان کارتەکە سکان بکە" value={search} onInput={(e) => setSearch((e.target as HTMLInputElement).value)} data-autofocus />
+                  </div>
+                  <button
+                    class="btn soft"
+                    title="کڕیاری نوێ"
+                    onClick={async () => {
+                      if (currentUser.value?.role !== 'manager') {
+                        try {
+                          await requestApproval('customer_create', 'زیادکردنی کڕیاری قەرز');
+                        } catch {
+                          return;
+                        }
+                      }
+                      setNewCustomer(true);
+                    }}
+                  >
+                    <UserPlus size={18} /> نوێ
+                  </button>
+                </div>
+                <div class="pay-pick-list">
+                  {filtered.length === 0 && <div class="empty" style={{ padding: 20 }}>هیچ کڕیارێک نەدۆزرایەوە</div>}
+                  {filtered.map((c) => (
+                    <button key={c.id} class="list-item" onClick={() => setCustomer(c)}>
+                      <Avatar name={c.name} color="var(--blue)" size={36} />
+                      <div class="grow">
+                        <b>{c.name}</b>
+                        <div class="hint num">{c.phone}</div>
+                      </div>
+                      <div style={{ textAlign: 'end' }}>
+                        <div class="hint">قەرز</div>
+                        <b><Money value={c.balance} /></b>
+                      </div>
+                      {c.frozen && <span class="badge red">ڕاگیراو</span>}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+
+          {cashPart > 0 && (mode === 'cash' || customer) && (
+            <div class="pay-cash">
               <label class="label">پارەی وەرگیراو</label>
               <MoneyInput value={received} onChange={setReceived} large placeholder={formatNumber(cashPart)} autoFocus={mode === 'cash'} onEnter={() => void complete()} />
-              <div class="cash-btns">
-                <button class="exact" onClick={() => setReceived(cashPart)}>
-                  ڕێک
-                </button>
+              <button
+                class="exact-btn"
+                disabled={busy}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  setReceived(cashPart);
+                  void complete(cashPart);
+                }}
+              >
+                <span>ڕێک وەرگیرا</span>
+                <Money value={cashPart} />
+              </button>
+              <div class="cash-btns" onMouseDown={(e) => e.preventDefault()}>
                 {quickCashOptions(cashPart)
                   .filter((v) => v !== cashPart)
-                  .slice(0, 5)
+                  .slice(0, 4)
                   .map((v) => (
-                    <button key={v} onClick={() => setReceived(v)}>
+                    <button
+                      key={v}
+                      disabled={busy}
+                      onClick={() => {
+                        setReceived(v);
+                        void complete(v);
+                      }}
+                    >
                       <bdi class="num">{formatNumber(v)}</bdi>
                     </button>
                   ))}
               </div>
-              <NumPad onKey={padKey} />
-            </>
-          ) : (
-            <div class="empty">
-              <HandCoins size={48} />
-              <b>هەمووی دەچێتە سەر قەرزی {customer?.name}</b>
+              <div class="hint">ئەم دوگمانە یەکسەر فرۆشتنەکە تەواو دەکەن</div>
+              {mode === 'cash' && <NumPad onKey={padKey} />}
+            </div>
+          )}
+
+          {mode === 'credit' && customer && cashPart === 0 && (
+            <div class="pay-note">
+              <HandCoins size={22} />
+              <span>
+                هەمووی دەچێتە سەر قەرزی <b>{customer.name}</b>
+              </span>
             </div>
           )}
         </div>
@@ -351,6 +403,25 @@ export function PayDialog({ credit, onClose, onDone }: { credit: boolean; onClos
         />
       )}
     </Dialog>
+  );
+}
+
+/** Debt so far, this sale, and what is left, against the customer's limit. */
+function CreditMeter({ balance, adding, limit, warnAt }: { balance: number; adding: number; limit: number; warnAt: number }) {
+  if (limit <= 0) return null;
+  const pct = (v: number) => `${Math.max(0, Math.min(100, (v / limit) * 100))}%`;
+  const after = balance + adding;
+  const tone = after > limit ? 'bad' : after >= limit * warnAt ? 'warn' : 'ok';
+  return (
+    <div class={`credit-meter ${tone}`} role="img" aria-label={`قەرز دوای ئەم فرۆشتنە: ${formatNumber(after)} لە ${formatNumber(limit)}`}>
+      <div class="credit-meter-bar">
+        <span class="was" style={{ width: pct(balance) }} />
+        <span class="now" style={{ width: pct(Math.min(adding, Math.max(0, limit - balance))) }} />
+      </div>
+      <div class="credit-meter-text">
+        دوای ئەم فرۆشتنە: <Money value={after} /> لە <Money value={limit} />
+      </div>
+    </div>
   );
 }
 
@@ -633,7 +704,7 @@ export function WeightDialog({ product, onClose, onDone }: { product: Product; o
       onClose={onClose}
       footer={
         <button class="btn primary block lg" onClick={submit}>
-          زیادکردن · <Money value={total} />
+          زیادکردن <span class="btn-amount"><Money value={total} /></span>
         </button>
       }
     >
@@ -698,10 +769,12 @@ export function HeldDialog({ onClose }: { onClose: () => void }) {
             <div key={h.id} class="list-item">
               <div class="grow">
                 <b>
-                  <Num>{h.lines.length}</Num> کاڵا · <Money value={h.lines.reduce((s, l) => s + l.total, 0)} />
+                  <Money value={h.lines.reduce((s, l) => s + l.total, 0)} /> <span class="muted">(<Num>{h.lines.length}</Num> کاڵا)</span>
                 </b>
                 <div class="hint">
-                  {h.userName} · <Num>{formatTime12(h.createdAt)}</Num> · {h.lines.slice(0, 3).map((l) => l.name).join('، ')}
+                  {h.userName}، <Num>{formatTime12(h.createdAt)}</Num>
+                </div>
+                <div class="hint">{h.lines.slice(0, 3).map((l) => l.name).join('، ')}
                 </div>
               </div>
               <button class="btn sm ghost" onClick={() => void discard(h)} aria-label="سڕینەوە">

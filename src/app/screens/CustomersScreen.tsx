@@ -449,14 +449,14 @@ function CustomerDetail({ customer: c, aging, onEdit }: { customer: Customer; ag
             <tbody>
               {recent.map((t) => (
                 <tr key={t.id}>
-                  <td style={{ width: 150 }}>
+                  <td style={{ width: 170, whiteSpace: 'nowrap' }}>
                     <Num>{formatDateTime(t.at)}</Num>
                   </td>
                   <td>
                     <b>{TX_LABEL[t.type]}</b>
                     <div class="hint">
                       {t.userName}
-                      {t.note ? ` · ${t.note}` : ''}
+                      {t.note ? `، ${t.note}` : ''}
                     </div>
                   </td>
                   <td class="end">
@@ -502,7 +502,7 @@ function AmountDialog({ kind, customer: c, onClose }: { kind: 'pay' | 'writeoff'
     setBusy(true);
     try {
       const s = settings.value.schedule;
-      if (kind === 'pay') await recordPayment(c.id, value, actor(), shift!.id, [note.trim(), approval ? `ڕەزامەندی ${approval.byName}` : ''].filter(Boolean).join(' · '), s);
+      if (kind === 'pay') await recordPayment(c.id, value, actor(), shift!.id, [note.trim(), approval ? `ڕەزامەندی ${approval.byName}` : ''].filter(Boolean).join('، '), s);
       else if (kind === 'writeoff') await writeOffDebt(c.id, value, note, actor(), s);
       else await addOpeningDebt(c.id, value, note, actor(), s);
       sounds.success();
@@ -784,7 +784,7 @@ function ReminderDialog({ customers, aging, onClose }: { customers: Customer[]; 
       <div ref={ref} class="statement">
         <div class="row" style={{ marginBottom: 10 }}>
           <b class="grow" style={{ fontSize: 17 }}>
-            قەرزدارەکان · <Num>{formatDate(businessDate.value)}</Num>
+            قەرزدارەکان، <Num>{formatDate(businessDate.value)}</Num>
           </b>
           <span>
             کۆ: <b><Money value={total} /></b>
@@ -813,7 +813,7 @@ function ReminderDialog({ customers, aging, onClose }: { customers: Customer[]; 
                   <td>
                     {ag && ag.bucket !== 'none' ? (
                       <span class={`badge ${AGE_CLASS[ag.bucket]}`}>
-                        <Num>{formatDate(ag.oldestUnpaidDate!)}</Num> · <Num>{formatNumber(ag.ageDays)}</Num> ڕۆژ
+                        <Num>{formatDate(ag.oldestUnpaidDate!)}</Num> (<Num>{formatNumber(ag.ageDays)}</Num> ڕۆژ)
                       </span>
                     ) : (
                       '—'

@@ -99,9 +99,9 @@ export function Field({ label, hint, children, error }: { label: ComponentChildr
 export function Empty({ icon, title, text, children }: { icon?: ComponentChildren; title: string; text?: string; children?: ComponentChildren }) {
   return (
     <div class="empty">
-      {icon}
-      <div style={{ fontWeight: 700, color: 'var(--text-2)', fontSize: 17 }}>{title}</div>
-      {text && <div>{text}</div>}
+      {icon && <div class="empty-art">{icon}</div>}
+      <div class="empty-title">{title}</div>
+      {text && <div class="empty-text">{text}</div>}
       {children}
     </div>
   );
@@ -181,8 +181,9 @@ export function Dialog({
 /** Touch number pad. Keys: digits, '00', '000', '.', 'back', 'clear'. */
 export function NumPad({ onKey, decimal = false, extra = '000' }: { onKey: (k: string) => void; decimal?: boolean; extra?: '00' | '000' }) {
   const keys = ['7', '8', '9', '4', '5', '6', '1', '2', '3'];
+  // Keys never take the focus, so Enter still reaches the field being typed into.
   return (
-    <div class="numpad">
+    <div class="numpad" onMouseDown={(e) => e.preventDefault()}>
       {keys.map((k) => (
         <button type="button" key={k} onClick={() => onKey(k)}>
           {k}

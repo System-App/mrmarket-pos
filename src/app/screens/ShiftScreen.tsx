@@ -80,7 +80,7 @@ function CurrentShift() {
             شەفتی <Num>{shift.number}</Num> کراوەیە
           </div>
           <div class="muted">
-            {shift.openedByName} · <Num>{formatDateTime(shift.openedAt)}</Num> · ڕۆژی کار <Num>{formatDate(shift.businessDate)}</Num>
+            {shift.openedByName}، <Num>{formatDateTime(shift.openedAt)}</Num>، ڕۆژی کار <Num>{formatDate(shift.businessDate)}</Num>
           </div>
           <div class={minutesLeft <= settings.value.reminders.closeMinutesBefore ? 'warning-text' : 'faint'} style={{ fontSize: 14, marginTop: 2 }}>
             کاتی داخستنی مارکێت: <Num>{formatTime12(closeAt)}</Num>
@@ -452,8 +452,8 @@ function ShiftReport({ shift: s, onClose }: { shift: Shift; onClose: () => void 
       <div class="grid-2">
         <div class="col" style={{ gap: 8 }}>
           <Line label="ڕۆژی کار" value={<Num>{formatDate(s.businessDate)}</Num>} />
-          <Line label="کرایەوە" value={<span>{s.openedByName} · <Num>{formatDateTime(s.openedAt)}</Num></span>} />
-          <Line label="داخرا" value={<span>{s.closedByName} · <Num>{s.closedAt ? formatDateTime(s.closedAt) : ''}</Num></span>} />
+          <Line label="کرایەوە" value={<span>{s.openedByName}، <Num>{formatDateTime(s.openedAt)}</Num></span>} />
+          <Line label="داخرا" value={<span>{s.closedByName}، <Num>{s.closedAt ? formatDateTime(s.closedAt) : ''}</Num></span>} />
           <Line label="پارەی سەرەتا" value={<Money value={s.openingCash} />} />
           {t && (
             <>

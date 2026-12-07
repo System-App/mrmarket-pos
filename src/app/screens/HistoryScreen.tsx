@@ -234,7 +234,7 @@ export function PayBadges({ sale }: { sale: Sale }) {
       )}
       {sale.creditPart > 0 && (
         <span class="badge orange">
-          <HandCoins size={14} /> قەرز · {sale.customerName}
+          <HandCoins size={14} /> قەرز: {sale.customerName}
         </span>
       )}
       {sale.status === 'returned' && <span class="badge red">گەڕاوە</span>}
@@ -413,7 +413,7 @@ export function SaleDetail({ saleId, onClose }: { saleId: string; onClose: () =>
             <div key={r.id} class="list-item" style={{ padding: '8px 0' }}>
               <Undo2 size={16} />
               <div class="grow">
-                <Num>R{r.number}</Num> · <Num>{formatDateTime(r.createdAt)}</Num> · {r.userName} · {r.reason}
+                <Num>R{r.number}</Num>، <Num>{formatDateTime(r.createdAt)}</Num>، {r.userName}، {r.reason}
                 <div class="hint">{r.lines.map((l) => `${l.name} (${lineQtyLabel(l, l.qtyMilli)})`).join('، ')}</div>
               </div>
               <b class="danger-text">
@@ -567,14 +567,14 @@ function ReturnDialog({ sale, onClose }: { sale: Sale; onClose: () => void }) {
                   فرۆشراو: {lineQtyLabel(l, l.qtyMilli)}
                   {l.returnedMilli > 0 && (
                     <>
-                      {' '}
-                      · پێشتر گەڕاوە: {lineQtyLabel(l, l.returnedMilli)}
+                      {'، '}
+                      پێشتر گەڕاوە: {lineQtyLabel(l, l.returnedMilli)}
                     </>
                   )}
                   {q > 0 && (
                     <>
-                      {' '}
-                      · <b>
+                      {'، '}
+                      <b>
                         <Money value={refundAmount(sale, l, q)} />
                       </b>
                     </>

@@ -30,6 +30,7 @@ import { matchesQuery, normalizeForSearch } from '../core/text';
 import type { CloudDay, CloudSnapshot, CloudTrend } from '../services/cloudSummary';
 import { BarList, ColumnChart, SplitBar } from '../app/components/charts';
 import { Money, Num } from '../app/components/ui';
+import { BrandMark, Wordmark } from '../app/components/Brand';
 import { isDemo, demoData } from './demo';
 import { makeConnectionCode } from '../core/phoneCode';
 import { connect, loadConfig, login, logout, parsePhoneCode, readDay, readSnapshot, readState, readTrend, saveConfig, watchUser, type PhoneConfig, type StoreState } from './cloud';
@@ -334,9 +335,9 @@ function Main({ config, user }: { config: PhoneConfig; user: User }) {
   return (
     <div class="m-app">
       <header class="m-top">
-        <img src="../icons/mark-64.png" width={34} height={34} alt="" />
+        <BrandMark size={36} class="m-mark" />
         <div class="grow">
-          <div class="m-title">{market}</div>
+          <div class="m-title">{/^\s*mr\s*market\s*$/i.test(market) ? <Wordmark /> : market}</div>
           <Freshness state={data?.state ?? null} offline={!!data?.offline} now={now} />
         </div>
         <button class="m-icon" aria-label="نوێکردنەوە" onClick={() => void refresh()}>
@@ -404,7 +405,7 @@ function Freshness({ state, offline, now }: { state: StoreState | null; offline:
     <div class={`m-fresh ${old ? 'old' : ''}`}>
       {offline && <WifiOff size={13} />}
       {at ? <>نوێکراوەتەوە {ago(now - at)}</> : 'چاوەڕێی لاپتۆپ'}
-      {offline && ' · بێ ئینتەرنێت'}
+      {offline && '، بێ ئینتەرنێت'}
     </div>
   );
 }
@@ -492,20 +493,28 @@ function DayView({ day, compare, snap, isToday }: { day: CloudDay | null; compar
   ];
   return (
     <>
-      <section class="m-hero">
-        <span>
-          {isToday ? 'فرۆشتنی ئەمڕۆ' : 'فرۆشتن'} · {WEEKDAY_NAMES[weekdayOf(day.date)]} <Num>{formatDate(day.date)}</Num>
-        </span>
-        <div class="m-hero-value">
-          <Num>{formatNumber(day.net)}</Num> <small>د.ع</small>
-        </div>
-        {delta !== null && (
-          <div class={`m-delta ${delta >= 0 ? 'up' : 'down'}`}>
-            <TrendingUp size={16} style={delta < 0 ? { transform: 'scaleY(-1)' } : undefined} /> <Num>{Math.abs(Math.round(delta * 100))}%</Num>{' '}
-            <span>بە بەراورد بە {isToday ? 'هەموو دوێنێ' : 'ڕۆژی پێشوو'}</span>
+      <div class="m-front">
+        <section class="m-hero">
+          <div class="m-hero-top">
+            <span class="m-hero-label">{isToday ? 'فرۆشتنی ئەمڕۆ' : 'فرۆشتن'}</span>
+            <span class="m-hero-date">
+              {WEEKDAY_NAMES[weekdayOf(day.date)]} <Num>{formatDate(day.date)}</Num>
+            </span>
           </div>
-        )}
-      </section>
+          <div class="m-hero-value">
+            <Num>{formatNumber(day.net)}</Num> <small>د.ع</small>
+          </div>
+          {delta !== null && (
+            <div class={`m-delta ${delta >= 0 ? 'up' : 'down'}`}>
+              <TrendingUp size={16} style={delta < 0 ? { transform: 'scaleY(-1)' } : undefined} /> <Num>{Math.abs(Math.round(delta * 100))}%</Num>{' '}
+              <span>بە بەراورد بە {isToday ? 'هەموو دوێنێ' : 'ڕۆژی پێشوو'}</span>
+            </div>
+          )}
+        </section>
+        <div class="awning-wrap" aria-hidden="true">
+          <div class="awning" />
+        </div>
+      </div>
       <div class="m-grid">
         <Tile label="وەسڵ" value={<Num>{formatNumber(day.count)}</Num>} />
         <Tile label="تێکڕای وەسڵ" value={<Money value={day.avgBasket} />} />
@@ -538,7 +547,7 @@ function DayView({ day, compare, snap, isToday }: { day: CloudDay | null; compar
         <Card title={<>شەفتی <Num>{snap.openShift.number}</Num> کراوەیە</>} icon={<Clock size={18} />}>
           <div class="m-line">
             <span>
-              {snap.openShift.openedBy} · <Num>{formatTime12(snap.openShift.openedAt)}</Num>
+              {snap.openShift.openedBy}، <Num>{formatTime12(snap.openShift.openedAt)}</Num>
             </span>
           </div>
           <div class="m-line">
@@ -589,7 +598,7 @@ function DayView({ day, compare, snap, isToday }: { day: CloudDay | null; compar
             <div key={s.number} class="m-line">
               <span>
                 <Num>#{s.number}</Num> {s.openedBy}
-                {s.status === 'open' ? ' · کراوەیە' : ` ← ${s.closedBy ?? ''}`}
+                {s.status === 'open' ? '، کراوەیە' : ` ← ${s.closedBy ?? ''}`}
               </span>
               {s.difference !== null && s.difference !== 0 ? (
                 <b class={s.difference < 0 ? 'bad' : 'warn'}>
@@ -887,7 +896,7 @@ function MoreView({ user, config, state, snap }: { user: User; config: PhoneConf
         <LogOut size={18} /> دەرچوون
       </button>
       <p class="m-hint" style={{ textAlign: 'center' }}>
-        MR Market · <Num>{__APP_VERSION__}</Num>
+        MR Market، وەشانی <Num>{__APP_VERSION__}</Num>
       </p>
     </>
   );

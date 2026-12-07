@@ -59,10 +59,10 @@ test('first day at MR Market', async ({ page }) => {
 
   // Pay with 5,000: change 500
   await page.keyboard.press('F12');
+  // A cash button finishes the sale at once.
   await page.getByRole('button', { name: '5,000', exact: true }).click();
-  await page.getByRole('button', { name: /تەواوکردنی فرۆشتن/ }).click();
   await expect(page.getByText('باقی بۆ کڕیار')).toBeVisible();
-  await expect(page.locator('.done-change, .sale-done')).toContainText('500');
+  await expect(page.locator('.done-change')).toContainText('500');
   await page.getByRole('button', { name: 'فرۆشتنی نوێ' }).click();
 
   // History + return one piece

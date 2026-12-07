@@ -217,7 +217,10 @@ function ProductList() {
                         <ProductBadge product={p} size={36} />
                         <div>
                           <div style={{ fontWeight: 700 }}>{p.name}</div>
-                          <div class="hint">{categoryOf(p.categoryId)?.name ?? '—'}{p.quick && ' · دوگمەی خێرا'}</div>
+                          <div class="hint">
+                            {categoryOf(p.categoryId)?.name ?? '—'}
+                            {p.quick && <span class="badge box" style={{ marginInlineStart: 6, height: 20 }}>دوگمەی خێرا</span>}
+                          </div>
                         </div>
                       </div>
                     </td>
@@ -607,7 +610,7 @@ function StockCountView() {
     <div class="col" style={{ gap: 14 }}>
       <div class="card">
         <div class="card-head">
-          <ListChecks size={20} /> ژماردنی کراوە · <Num>{count.lines.length}</Num> کاڵا
+          <ListChecks size={20} /> ژماردنی کراوە (<Num>{count.lines.length}</Num> کاڵا)
           <span class="grow" />
           {has('viewCost') && (
             <span class={`badge ${lossValue < 0 ? 'red' : 'green'}`}>
@@ -701,7 +704,7 @@ function LabelSheet() {
         return `<div class="cell">${img}<div class="n">${p.name.replace(/[<>&]/g, '')}</div><div class="p num">${formatNumber(p.price)} د.ع${p.unit === 'kg' ? ' / کیلۆ' : ''}</div><div class="b">${barcodeSvg(code, { height: 44, width: 1.5 })}</div></div>`;
       })
       .join('');
-    const head = `<div class="title">${settings.value.market.name} — دەفتەری بارکۆد · ${formatDate(businessDate.value)}</div>`;
+    const head = `<div class="title">${settings.value.market.name}، دەفتەری بارکۆد، ${formatDate(businessDate.value)}</div>`;
     await printHtml(
       head + `<div class="grid">${cells}</div>`,
       `.title{font-weight:800;font-size:14pt;margin-bottom:4mm}
@@ -723,7 +726,7 @@ function LabelSheet() {
             <div class="hint">لاپەڕەیەکی A4: وێنە، ناو، نرخ و بارکۆد. لە هەر چاپخانەیەک چاپی بکە (یان «Save as PDF»)، لامینێتی بکە و لای کاشێر دایبنێ.</div>
           </div>
           <button class="btn primary" onClick={() => void print()}>
-            <Printer size={18} /> چاپکردن / PDF · <Num>{selected.size}</Num>
+            <Printer size={18} /> چاپکردن / PDF (<Num>{selected.size}</Num>)
           </button>
         </div>
       </div>

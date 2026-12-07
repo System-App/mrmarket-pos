@@ -3,12 +3,13 @@ import {
   BadgePercent,
   Banknote,
   Camera,
-  CircleCheck,
   HandCoins,
+  LayoutGrid,
   Minus,
   PackagePlus,
   PauseCircle,
   Plus,
+  Scale,
   ScanBarcode,
   Tag,
   Trash2,
@@ -28,7 +29,7 @@ import { scanner } from '../../services/scanner';
 import { sounds } from '../../services/sound';
 import { actor, has, refreshShift, requirePermission } from '../session';
 import { currentUser, openShift, settings, toast, errorMessage, confirmAction } from '../state';
-import { categories, categoryOf, lookupBarcode, quickProducts, searchProducts, catalogVersion } from '../catalog';
+import { categories, categoryOf, getProduct, lookupBarcode, quickProducts, searchProducts, catalogVersion } from '../catalog';
 import {
   addToCart,
   cart,
@@ -46,6 +47,8 @@ import {
 } from '../cart';
 import { ProductIcon } from '../icons';
 import { ProductBadge, categoryColor, categoryIcon } from '../components/ProductBadge';
+
+const OPEN_PRICE_BADGE = { color: '#687290', categoryId: null, image: null, icon: null };
 import { dialogOpen, Empty, Money, MoneyInput, Num, Qty } from '../components/ui';
 import {
   DiscountDialog,
@@ -462,45 +465,54 @@ function SaleView() {
 
         <div class="cart-lines">
           {lines.length === 0 ? (
-            <Empty icon={<ScanBarcode size={72} strokeWidth={1.4} />} title="سەبەتە بەتاڵە" text="کاڵا سکان بکە، یان لە دوگمە خێراکان هەڵبژێرە" />
+            <div class="cart-empty">
+              <img class="cart-empty-logo" src="./icons/logo-360.webp" alt="" />
+              <div class="cart-empty-title">ئامادەیە بۆ کڕیاری داهاتوو</div>
+              <div class="cart-empty-text">بارکۆد سکان بکە، ناوی کاڵا بنووسە، یان لە دوگمە خێراکان هەڵبژێرە</div>
+            </div>
           ) : (
-            lines.map((l, i) => (
-              <div key={l.key} class={`cart-line ${flashKey === l.key ? 'flash' : ''}`}>
-                <span class="idx">
-                  <Num>{lines.length - i}</Num>
-                </span>
-                <button class="grow" style={{ border: 0, background: 'transparent', textAlign: 'start', minWidth: 0, padding: 0 }} onClick={() => setDialog({ kind: 'line', line: l })}>
-                  <div class="name">{l.name}</div>
-                  <div class="meta">
-                    <Money value={l.unitPrice} />
-                    {l.unit === 'kg' ? ' / کیلۆ × ' : ' × '}
-                    <Qty milli={l.qtyMilli} unit={l.unit} />
-                    {l.originalPrice !== null && <span class="badge yellow" style={{ marginInlineStart: 6 }}>نرخ گۆڕدرا</span>}
-                  </div>
-                </button>
-                {l.unit === 'pc' ? (
-                  <div class="qty-stepper">
-                    <button
-                      aria-label="کەمکردنەوە"
-                      onClick={() => (l.qtyMilli <= 1000 ? void askRemove(l) : setLineQty(l.key, l.qtyMilli - 1000))}
-                    >
-                      {l.qtyMilli <= 1000 ? <Trash2 size={18} color="var(--danger)" /> : <Minus size={18} />}
-                    </button>
-                    <span class="q num">{formatQty(l.qtyMilli)}</span>
-                    <button aria-label="زیادکردن" onClick={() => setLineQty(l.key, l.qtyMilli + 1000)}>
-                      <Plus size={18} />
-                    </button>
-                  </div>
-                ) : (
-                  <button class="btn sm soft" onClick={() => setDialog({ kind: 'line', line: l })}>
-                    <Qty milli={l.qtyMilli} unit="kg" />
+            lines.map((l) => {
+              const product = l.productId ? getProduct(l.productId) : undefined;
+              const latest = l.key === (lastAddedKey.value ?? lines[0]?.key);
+              return (
+                <div key={l.key} class={`cart-line${latest ? ' latest' : ''}${flashKey === l.key ? ' flash' : ''}`}>
+                  <ProductBadge product={product ?? OPEN_PRICE_BADGE} size={46} soft />
+                  <button class="line-main" onClick={() => setDialog({ kind: 'line', line: l })}>
+                    <div class="name">{l.name}</div>
+                    <div class="meta">
+                      <Money value={l.unitPrice} />
+                      {l.unit === 'kg' ? ' / کیلۆ × ' : ' × '}
+                      <Qty milli={l.qtyMilli} unit={l.unit} />
+                      {l.originalPrice !== null && <span class="badge yellow" style={{ marginInlineStart: 6 }}>نرخ گۆڕدرا</span>}
+                    </div>
                   </button>
-                )}
-                <div class="total">
-                  <Money value={l.total} currency={false} />
+                  {l.unit === 'pc' ? (
+                    <div class="qty-stepper">
+                      <button
+                        aria-label="کەمکردنەوە"
+                        class={l.qtyMilli <= 1000 ? 'remove' : ''}
+                        onClick={() => (l.qtyMilli <= 1000 ? void askRemove(l) : setLineQty(l.key, l.qtyMilli - 1000))}
+                      >
+                        {l.qtyMilli <= 1000 ? <Trash2 size={19} /> : <Minus size={19} />}
+                      </button>
+                      <span class="q num" key={l.qtyMilli}>
+                        {formatQty(l.qtyMilli)}
+                      </span>
+                      <button aria-label="زیادکردن" onClick={() => setLineQty(l.key, l.qtyMilli + 1000)}>
+                        <Plus size={19} />
+                      </button>
+                    </div>
+                  ) : (
+                    <button class="btn sm soft" onClick={() => setDialog({ kind: 'line', line: l })}>
+                      <Scale size={17} /> <Qty milli={l.qtyMilli} unit="kg" />
+                    </button>
+                  )}
+                  <div class="total">
+                    <Money value={l.total} currency={false} />
+                  </div>
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
 
@@ -526,28 +538,34 @@ function SaleView() {
       </section>
 
       <section class="sale-side" aria-label="کۆی گشتی و دوگمە خێراکان">
-        <div class="total-panel">
-          <div class="lbl">کۆی گشتی</div>
-          <div class="amount">
-            <bdi class="num">{formatNumber(cartTotal.value)}</bdi> <small>د.ع</small>
-          </div>
-          <div class="sub">
-            <span>
-              <Num>{formatQty(Math.round(cartCount.value * 1000))}</Num> کاڵا
-            </span>
-            {cartDiscount.value > 0 && (
-              <span>
-                داشکاندن: <Money value={cartDiscount.value} /> لە <Money value={cartSubtotal.value} />
+        <div class="storefront">
+          <div class="total-panel sign">
+            <div class="sign-top">
+              <span class="sign-label">کۆی گشتی</span>
+              <span class="sign-count">
+                <Num>{formatQty(Math.round(cartCount.value * 1000))}</Num> کاڵا
               </span>
+            </div>
+            <div class="sign-amount figure tick" key={cartTotal.value}>
+              <bdi class="num">{formatNumber(cartTotal.value)}</bdi>
+              <span class="cur">د.ع</span>
+            </div>
+            {cartDiscount.value > 0 && (
+              <div class="sign-sub">
+                <BadgePercent size={16} /> داشکاندنی <Money value={cartDiscount.value} /> لە <Money value={cartSubtotal.value} />
+              </div>
             )}
+          </div>
+          <div class="awning-wrap" aria-hidden="true">
+            <div class="awning" />
           </div>
         </div>
         <div class="pay-btn row">
           <button class="btn primary xl grow" onClick={() => openPay(false)} disabled={lines.length === 0}>
-            <Banknote size={28} /> پارەدان <span class="kbd">F12</span>
+            <Banknote size={30} /> پارەدان <span class="kbd">F12</span>
           </button>
-          <button class="btn blue xl" style={{ paddingInline: 18 }} onClick={() => openPay(true)} disabled={lines.length === 0} title="فرۆشتن بە قەرز (F8)">
-            <HandCoins size={26} /> قەرز
+          <button class="btn blue xl credit-btn" onClick={() => openPay(true)} disabled={lines.length === 0} title="فرۆشتن بە قەرز (F8)">
+            <HandCoins size={26} /> قەرز <span class="kbd">F8</span>
           </button>
         </div>
         <div class="quick-area">
@@ -564,13 +582,13 @@ function SaleView() {
             </div>
           )}
           {quick.length === 0 ? (
-            <Empty title="هیچ دوگمەیەکی خێرا نییە" text={has('editProduct') ? 'لە بەشی کاڵاکان، «دوگمەی خێرا» بۆ کاڵا بێ بارکۆدەکان هەڵبکە' : undefined} />
+            <Empty icon={<LayoutGrid size={44} />} title="هیچ دوگمەیەکی خێرا نییە" text={has('editProduct') ? 'لە بەشی کاڵاکان، «دوگمەی خێرا» بۆ کاڵا بێ بارکۆدەکان هەڵبکە' : undefined} />
           ) : (
             <div class="quick-grid">
               {quick.map((p) => (
-                <button key={p.id} class="quick-btn" onClick={() => addProduct(p, null)}>
-                  <span class="qi" style={{ background: p.color ?? categoryColor(p.categoryId) }}>
-                    {p.image ? <img src={p.image} alt="" /> : <ProductIcon name={p.icon ?? categoryIcon(p.categoryId)} size={22} />}
+                <button key={p.id} class="quick-btn" style={{ '--c': p.color ?? categoryColor(p.categoryId) }} onClick={() => addProduct(p, null)}>
+                  <span class="qi">
+                    {p.image ? <img src={p.image} alt="" /> : <ProductIcon name={p.icon ?? categoryIcon(p.categoryId)} size={24} />}
                   </span>
                   <span class="qn">{p.name}</span>
                   <span class="qp">
@@ -586,42 +604,51 @@ function SaleView() {
       {camera && <CameraScanDialog onClose={() => setCamera(false)} />}
       {done && (
         <div class="sale-done" onClick={dismissDone}>
-          <div class="card" onClick={(e) => e.stopPropagation()}>
-            <div class="check">
-              <CircleCheck size={44} />
+          <div class="done-slip" onClick={(e) => e.stopPropagation()} role="status">
+            <div class="slip-sign" aria-hidden="true" />
+            <div class="awning-wrap" aria-hidden="true">
+              <div class="awning sm" />
             </div>
-            <div class="muted">
-              فرۆشتنی ژمارە <Num>{done.number}</Num> تەواو بوو
-            </div>
-            {done.change > 0 ? (
-              <>
-                <div style={{ marginTop: 10, fontWeight: 700 }}>باقی بۆ کڕیار</div>
-                <div class="change-amount">
-                  <bdi class="num">{formatNumber(done.change)}</bdi> <small style={{ fontSize: 22 }}>د.ع</small>
+            <div class="done-body">
+              <svg class="done-check" viewBox="0 0 64 64" aria-hidden="true">
+                <circle cx="32" cy="32" r="29" />
+                <path d="M19 33.5 28 42.5 45.5 23" />
+              </svg>
+              <div class="done-title">
+                فرۆشتنی ژمارە <Num>{done.number}</Num> تەواو بوو
+              </div>
+              {done.change > 0 ? (
+                <div class="done-change">
+                  <div class="done-label">باقی بۆ کڕیار</div>
+                  <div class="change-amount figure">
+                    <bdi class="num">{formatNumber(done.change)}</bdi>
+                    <span class="cur">د.ع</span>
+                  </div>
                 </div>
-              </>
-            ) : (
-              <div class="change-amount" style={{ fontSize: 34, marginTop: 10 }}>
-                باقی نییە
+              ) : (
+                <div class="done-change">
+                  <div class="change-amount none">باقی نییە</div>
+                </div>
+              )}
+              <div class="done-facts">
+                <div>
+                  <span>کۆی گشتی</span>
+                  <b>
+                    <Money value={done.total} />
+                  </b>
+                </div>
+                <div>
+                  <span>{done.creditPart > 0 ? `قەرز: ${done.customerName}` : 'وەرگیرا'}</span>
+                  <b>
+                    <Money value={done.creditPart > 0 ? done.creditPart : done.cashReceived} />
+                  </b>
+                </div>
               </div>
-            )}
-            <div class="grid-2" style={{ marginTop: 16, textAlign: 'start' }}>
-              <div class="card card-pad" style={{ padding: 12 }}>
-                <div class="hint">کۆی گشتی</div>
-                <b>
-                  <Money value={done.total} />
-                </b>
-              </div>
-              <div class="card card-pad" style={{ padding: 12 }}>
-                <div class="hint">{done.creditPart > 0 ? `قەرز: ${done.customerName}` : 'وەرگیرا'}</div>
-                <b>
-                  <Money value={done.creditPart > 0 ? done.creditPart : done.cashReceived} />
-                </b>
-              </div>
+              <button class="btn blue block lg" onClick={dismissDone}>
+                فرۆشتنی نوێ
+              </button>
             </div>
-            <button class="btn blue block lg" style={{ marginTop: 16 }} onClick={dismissDone}>
-              فرۆشتنی نوێ
-            </button>
+            <div class="done-timer" style={{ animationDuration: `${Math.max(2, settings.value.sale.summarySeconds)}s` }} aria-hidden="true" />
           </div>
         </div>
       )}
