@@ -29,7 +29,7 @@ export default defineConfig({
       strategies: 'generateSW',
       filename: 'sw.js',
       workbox: {
-        globPatterns: ['**/*.{js,css,html,woff2,png,svg,ico,webmanifest,wasm,cmd,ps1,txt}'],
+        globPatterns: ['**/*.{js,css,html,woff2,png,webp,svg,ico,webmanifest,wasm,cmd,ps1,txt}'],
         globIgnores: ['m/splash/**'],
         navigateFallback: null,
         cleanupOutdatedCaches: true,

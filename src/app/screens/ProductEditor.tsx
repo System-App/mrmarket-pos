@@ -13,6 +13,7 @@ import { PALETTE, PRODUCT_ICONS, ProductIcon } from '../icons';
 import { Dialog, Field, MoneyInput, Segmented, Spinner, Switch } from '../components/ui';
 import { ProductBadge } from '../components/ProductBadge';
 import { DateInput } from '../components/pickers';
+import { isInternalBarcode } from '../../core/barcode';
 
 interface Draft {
   name: string;
@@ -73,6 +74,11 @@ export function ProductEditor({
   }));
   const [codes, setCodes] = useState<BarcodeInput[]>(() => (initialBarcode ? [{ code: initialBarcode, packSize: 1, packPrice: null }] : []));
   const [existing, setExisting] = useState<Barcode[]>(product ? barcodesOf(product.id) : []);
+  // A new product gets a quick button when it has no real barcode (none, or
+  // only an in-store one), unless the switch was set by hand.
+  const [quickTouched, setQuickTouched] = useState(false);
+  const autoQuick = [...existing, ...codes].every((c) => isInternalBarcode(c.code));
+  const quick = product || quickTouched ? draft.quick : autoQuick;
   const [newCode, setNewCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [showLook, setShowLook] = useState(!initialBarcode && !editing);
@@ -141,7 +147,7 @@ export function ProductEditor({
       unit: draft.unit,
       minStockMilli,
       expiry: draft.expiry || null,
-      quick: draft.quick,
+      quick,
       icon: draft.icon,
       color: draft.color,
       image: draft.image,
@@ -300,7 +306,13 @@ export function ProductEditor({
                 <div>دوگمەی خێرا</div>
                 <div class="hint">لە شاشەی فرۆشتن دوگمەیەکی بۆ دەبێت (بۆ کاڵای بێ بارکۆد)</div>
               </div>
-              <Switch on={draft.quick} onChange={(v) => set('quick', v)} />
+              <Switch
+                on={quick}
+                onChange={(v) => {
+                  setQuickTouched(true);
+                  set('quick', v);
+                }}
+              />
             </div>
 
             <div class="row">

@@ -6,6 +6,7 @@ import { matchesQuery, normalizeForSearch, toLatinDigits } from '../../core/text
 import { db } from '../../db/db';
 import type { Barcode, CartLine, Customer, HeldCart, Product, Sale, User } from '../../db/types';
 import { completeSale } from '../../db/sales';
+import { dropHeld, holdCart as holdCartOp } from '../../db/held';
 import { verifyUserPin, lockRemainingMs } from '../../db/users';
 import { scanner } from '../../services/scanner';
 import { sounds } from '../../services/sound';
@@ -291,7 +292,7 @@ export function PayDialog({ credit, onClose, onDone }: { credit: boolean; onClos
             {creditPart > 0 && (
               <div class="pay-line">
                 <span>دەچێتە سەر قەرز</span>
-                <span class="num"><Money value={creditPart} /></span>
+                <span><Money value={creditPart} /></span>
               </div>
             )}
             <div class="pay-line">
@@ -674,17 +675,16 @@ export function HeldDialog({ onClose }: { onClose: () => void }) {
     if (cart.value.length > 0) {
       const ok = await confirmAction('سەبەتەی ئێستا', 'سەبەتەی ئێستا هەڵدەگیرێت و ئەم سەبەتەیە دەکرێتەوە.', { confirmLabel: 'باشە' });
       if (!ok) return;
-      const u = currentUser.value!;
-      await db.held.put({ id: crypto.randomUUID(), createdAt: Date.now(), userId: u.id, userName: u.name, label: '', lines: cart.value });
+      await holdCartOp(cart.value, currentUser.value!);
     }
-    await db.held.delete(h.id);
+    await dropHeld(h.id);
     replaceCart(h.lines);
     onClose();
   }
 
   async function discard(h: HeldCart) {
     if (!(await confirmAction('سڕینەوە', 'ئەم سەبەتە هەڵگیراوە بسڕدرێتەوە؟', { danger: true, confirmLabel: 'سڕینەوە' }))) return;
-    await db.held.delete(h.id);
+    await dropHeld(h.id);
     setHeld((x) => x.filter((y) => y.id !== h.id));
   }
 

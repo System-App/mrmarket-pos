@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import {
   BadgePercent,
   Banknote,
+  Camera,
   CircleCheck,
   HandCoins,
   Minus,
@@ -21,6 +22,7 @@ import { toLatinDigits } from '../../core/text';
 import { db } from '../../db/db';
 import type { CartLine, Product, Sale } from '../../db/types';
 import { logClearedCart, logRemovedLine } from '../../db/sales';
+import { holdCart as holdCartOp } from '../../db/held';
 import { openShift as openShiftOp } from '../../db/shifts';
 import { scanner } from '../../services/scanner';
 import { sounds } from '../../services/sound';
@@ -57,6 +59,7 @@ import {
   WeightDialog,
 } from './SaleDialogs';
 import { printReceipt } from '../../services/print';
+import { CameraScanDialog } from '../components/CameraScan';
 import { navigate } from '../router';
 
 type DialogState =
@@ -121,6 +124,7 @@ function SaleView() {
   const [priceMode, setPriceMode] = useState(false);
   const [done, setDone] = useState<Sale | null>(null);
   const [flashKey, setFlashKey] = useState<string | null>(null);
+  const [camera, setCamera] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<DialogState>(null);
   dialogRef.current = dialog;
@@ -245,7 +249,7 @@ function SaleView() {
 
   async function holdCart() {
     if (lines.length === 0) return;
-    await db.held.put({ id: crypto.randomUUID(), createdAt: Date.now(), userId: user.id, userName: user.name, label: '', lines });
+    await holdCartOp(lines, user);
     clearCart();
     cartApprovals.value = [];
     toast('سەبەتەکە هەڵگیرا', 'success');
@@ -445,6 +449,9 @@ function SaleView() {
               </div>
             )}
           </div>
+          <button class="btn icon soft" title="سکان بە کامێرا" aria-label="سکان بە کامێرا" onClick={() => setCamera(true)}>
+            <Camera size={20} />
+          </button>
           <button class={`btn icon ${priceMode ? 'primary' : 'soft'}`} title="پشکنینی نرخ (F3)" onClick={() => setPriceMode((v) => !v)}>
             <Tag size={20} />
           </button>
@@ -576,6 +583,7 @@ function SaleView() {
         </div>
       </section>
 
+      {camera && <CameraScanDialog onClose={() => setCamera(false)} />}
       {done && (
         <div class="sale-done" onClick={dismissDone}>
           <div class="card" onClick={(e) => e.stopPropagation()}>

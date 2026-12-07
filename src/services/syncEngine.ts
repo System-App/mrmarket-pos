@@ -15,6 +15,7 @@ import { sha256Hex } from '../core/crypto';
 import { buildBackup, parseBackup, restoreEnvelope } from '../db/backup';
 import { db, getMeta, setMeta, tracking } from '../db/db';
 import { repairCounters, verifyIntegrity } from '../db/integrity';
+import { applyOutboxEntries } from '../db/replay';
 import type { FirebaseWebConfig, OutboxEntry, Product, Settings } from '../db/types';
 import { businessDateOf } from '../core/businessDay';
 import { addDays } from '../core/dates';
@@ -57,7 +58,7 @@ export async function firebaseFor(config: FirebaseWebConfig): Promise<Fb> {
     'mrmarket',
   );
   const auth = authMod.initializeAuth(app, { persistence: authMod.indexedDBLocalPersistence });
-  const fs = fsMod.initializeFirestore(app, { localCache: fsMod.memoryLocalCache() });
+  const fs = fsMod.initializeFirestore(app, { localCache: fsMod.memoryLocalCache(), ignoreUndefinedProperties: true });
   fb = { app, auth, fs, key, mod: { app: appMod, auth: authMod, fs: fsMod } };
   return fb;
 }
@@ -399,7 +400,7 @@ export async function restoreFromCloud(config: FirebaseWebConfig, storeId: strin
     tracking.active = false;
     try {
       await restoreEnvelope(env);
-      await applyEntries(entries);
+      await applyOutboxEntries(entries);
       await repairCounters();
       await verifyIntegrity();
     } finally {
@@ -411,18 +412,4 @@ export async function restoreFromCloud(config: FirebaseWebConfig, storeId: strin
     return { id: head.id, createdAt: meta.createdAt, businessDate: meta.businessDate, batches: batches.size };
   }
   throw new Error('هیچ کۆپییەکی تەواو لە Firebase نەدۆزرایەوە');
-}
-
-const TABLES = new Set(['meta', 'users', 'categories', 'products', 'barcodes', 'sales', 'returns', 'stockMoves', 'receipts', 'customers', 'debtTx', 'shifts', 'held', 'counts', 'audit']);
-
-async function applyEntries(entries: OutboxEntry[]): Promise<void> {
-  const tables = [...TABLES].map((t) => db.table(t));
-  await db.transaction('rw', tables, async () => {
-    for (const e of entries) {
-      if (!TABLES.has(e.table)) continue;
-      const t = db.table(e.table);
-      if (e.op === 'delete') await t.delete(e.table === 'audit' ? Number(e.key) : e.key);
-      else if (e.row) await t.put(e.row);
-    }
-  });
 }

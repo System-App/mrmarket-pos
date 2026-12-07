@@ -370,7 +370,7 @@ export function SaleDetail({ saleId, onClose }: { saleId: string; onClose: () =>
                   {l.returnedMilli > 0 && <span class="badge red">{lineQtyLabel(l, l.returnedMilli)} گەڕاوە</span>}
                 </td>
                 <td>
-                  <Num>{lineQtyLabel(l, l.qtyMilli)}</Num>
+                  {lineQtyLabel(l, l.qtyMilli)}
                 </td>
                 <td class="end">
                   <Money value={l.unitPrice} />
@@ -564,11 +564,11 @@ function ReturnDialog({ sale, onClose }: { sale: Sale; onClose: () => void }) {
               <div class="grow">
                 <div style={{ fontWeight: 700 }}>{l.name}</div>
                 <div class="hint">
-                  فرۆشراو: <Num>{lineQtyLabel(l, l.qtyMilli)}</Num>
+                  فرۆشراو: {lineQtyLabel(l, l.qtyMilli)}
                   {l.returnedMilli > 0 && (
                     <>
                       {' '}
-                      · پێشتر گەڕاوە: <Num>{lineQtyLabel(l, l.returnedMilli)}</Num>
+                      · پێشتر گەڕاوە: {lineQtyLabel(l, l.returnedMilli)}
                     </>
                   )}
                   {q > 0 && (

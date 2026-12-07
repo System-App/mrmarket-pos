@@ -1,0 +1,14 @@
+rules_version = '2';
+// MR Market — Firestore security rules.
+// Replace UID_LAPTOP and UID_MANAGER with the two accounts' UIDs
+// (Firebase Console → Authentication → Users). The laptop's settings page
+// (Settings → Mobile) generates this text with the UIDs filled in.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // The laptop writes, the manager's phone only reads.
+    match /stores/{storeId}/{document=**} {
+      allow read: if request.auth != null && request.auth.uid in ['UID_LAPTOP', 'UID_MANAGER'];
+      allow write: if request.auth != null && request.auth.uid == 'UID_LAPTOP';
+    }
+  }
+}

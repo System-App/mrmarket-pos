@@ -1,6 +1,7 @@
 import { useEffect } from 'preact/hooks';
 import {
   ChartColumn,
+  CircleHelp,
   CloudCheck,
   CloudOff,
   HardDrive,
@@ -37,6 +38,7 @@ import { ShiftScreen } from './screens/ShiftScreen';
 import { DashboardScreen } from './screens/DashboardScreen';
 import { ReportsScreen } from './screens/ReportsScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
+import { GuideScreen } from './screens/GuideScreen';
 
 export function DuplicateWindow() {
   return (
@@ -110,6 +112,7 @@ const NAV: { path: string; label: string; icon: typeof ShoppingCart; show?: () =
   { path: '/dashboard', label: 'داشبۆرد', icon: LayoutDashboard, show: () => has('viewReports') },
   { path: '/reports', label: 'ڕاپۆرت', icon: ChartColumn, show: () => has('viewReports') },
   { path: '/settings', label: 'ڕێکخستن', icon: SettingsIcon, show: () => isManager.value },
+  { path: '/guide', label: 'ڕێنمایی', icon: CircleHelp },
 ];
 
 const TITLES: Record<string, string> = {
@@ -121,6 +124,7 @@ const TITLES: Record<string, string> = {
   '/dashboard': 'داشبۆرد',
   '/reports': 'ڕاپۆرتەکان',
   '/settings': 'ڕێکخستن',
+  '/guide': 'ڕێنمایی',
 };
 
 function Shell() {
@@ -129,16 +133,21 @@ function Shell() {
   }, []);
 
   const path = route.value;
-  const section = '/' + (path.split('/')[1] || 'sale');
+  const rawSection = '/' + ((path.split('?')[0].split('/')[1] || 'sale'));
   const user = currentUser.value!;
   const back = returnUser.value;
   const shift = openShift.value;
   const b = backupStatus.value;
   const sync = syncState.value;
 
-  // Keep people out of screens they may not use.
-  const nav = NAV.find((n) => n.path === section);
+  // Keep people out of screens they may not use (e.g. a cashier logging in
+  // after the manager left the settings open): they land on the sale screen.
+  const nav = NAV.find((n) => n.path === rawSection);
   const allowed = !nav?.show || nav.show();
+  const section = allowed ? rawSection : '/sale';
+  useEffect(() => {
+    if (!allowed) navigate('/sale');
+  }, [allowed]);
 
   let screen;
   if (!allowed) screen = <SaleScreen />;
@@ -150,6 +159,7 @@ function Shell() {
   else if (startsWith('/dashboard')) screen = <DashboardScreen />;
   else if (startsWith('/reports')) screen = <ReportsScreen />;
   else if (startsWith('/settings')) screen = <SettingsScreen />;
+  else if (startsWith('/guide')) screen = <GuideScreen />;
   else screen = <SaleScreen />;
 
   const backupClass = b.state === 'ok' ? 'ok' : b.state === 'error' ? 'bad' : b.state === 'busy' ? '' : 'warn';

@@ -3,6 +3,7 @@ import { CircleCheck, CloudUpload, Copy, ExternalLink, KeyRound, LogOut, QrCode,
 import { formatDateTime } from '../../../core/dates';
 import { formatNumber } from '../../../core/money';
 import type { FirebaseWebConfig } from '../../../db/types';
+import { makeConnectionCode } from '../../../core/phoneCode';
 import { qrSvg } from '../../../services/print';
 import { syncState } from '../../../services/sync';
 import { errorMessage, settings, toast, updateSettings } from '../../state';
@@ -21,12 +22,7 @@ export function parseFirebaseConfig(text: string): FirebaseWebConfig | null {
 
 /** The code the phone scans or pastes once: everything it needs except a password. */
 export function phoneCode(c: FirebaseWebConfig, storeId: string): string {
-  const json = JSON.stringify({ k: c.apiKey, d: c.authDomain, p: c.projectId, a: c.appId, s: storeId });
-  const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(json)))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
-  return `MRMC1:${b64}`;
+  return makeConnectionCode({ apiKey: c.apiKey, authDomain: c.authDomain || `${c.projectId}.firebaseapp.com`, projectId: c.projectId, appId: c.appId, storeId });
 }
 
 export function rulesText(laptopUid: string, managerUid: string): string {

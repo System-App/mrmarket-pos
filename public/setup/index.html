@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ckb" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MR Market — دامەزراندن لەسەر لاپتۆپ</title>
+    <link rel="icon" href="../favicon.ico" />
+    <style>
+      @font-face { font-family: 'Vazirmatn'; src: url('../fonts/Vazirmatn-wght.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+      :root { --navy: #00246c; --blue: #0033a6; --orange: #fd7e03; --bg: #f2f4f9; --text: #0f1a33; --muted: #4a5878; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Vazirmatn', 'Segoe UI', Tahoma, sans-serif; line-height: 1.8; }
+      header { background: linear-gradient(135deg, var(--navy), var(--blue)); color: #fff; padding: 28px 20px 70px; text-align: center; }
+      header img { width: 150px; }
+      header h1 { margin: 6px 0 0; font-size: 26px; }
+      main { max-width: 860px; margin: -50px auto 40px; padding: 0 16px; display: flex; flex-direction: column; gap: 16px; }
+      .card { background: #fff; border-radius: 18px; padding: 22px; box-shadow: 0 6px 24px rgba(15, 26, 51, 0.08); }
+      h2 { margin: 0 0 8px; font-size: 20px; display: flex; align-items: center; gap: 10px; }
+      .n { width: 34px; height: 34px; border-radius: 50%; background: var(--orange); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; flex: none; }
+      .btn { display: inline-flex; align-items: center; gap: 8px; background: var(--orange); color: #fff; text-decoration: none; font-weight: 800; padding: 12px 22px; border-radius: 14px; font-size: 17px; }
+      .btn.blue { background: var(--blue); }
+      code, .ltr { direction: ltr; unicode-bidi: isolate; font-family: Consolas, monospace; background: #eef2fb; padding: 1px 6px; border-radius: 6px; }
+      ol, ul { margin: 6px 0; padding-inline-start: 22px; }
+      .muted { color: var(--muted); }
+      .warn { background: #fff5d6; border-radius: 12px; padding: 10px 14px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <img src="../icons/logo-360.webp" alt="MR Market" />
+      <h1>دامەزراندنی MR Market لەسەر لاپتۆپ</h1>
+      <div>تەنها یەکجار، نزیکەی 5 خولەک</div>
+    </header>
+    <main>
+      <section class="card">
+        <h2><span class="n">1</span> فایلی دامەزراندن</h2>
+        <p>ئەم فایلە ئایکۆنی MR Market لەسەر دێسکتۆپ دروست دەکات، وای لێ دەکات کاتێک ویندۆز دەکرێتەوە سیستەمەکە خۆی بکرێتەوە (چ ویندۆز وشەی نهێنیی هەبێت چ نا)، و داتا و باک-ئەپەکان لە دیسکی <span class="ltr">D:</span> دادەنێت.</p>
+        <p><a class="btn" href="./MRMarket-Setup.cmd" download>داگرتنی MRMarket-Setup.cmd</a></p>
+        <ol>
+          <li>فایلەکە دابگرە و دووجار کلیکی لێ بکە.</li>
+          <li>ئەگەر ویندۆز نووسی «Windows protected your PC»: کلیک لە <b>More info</b> بکە، پاشان <b>Run anyway</b>.</li>
+          <li>کاتێک نووسی «ئامادەیە»، سیستەمەکە خۆی دەکرێتەوە.</li>
+        </ol>
+        <div class="warn">پێش ئەمە Google Chrome دەبێت دامەزرابێت. پێویستە یەکەمجار ئینتەرنێت هەبێت؛ دواتر بێ ئینتەرنێت کار دەکات.</div>
+      </section>
+
+      <section class="card">
+        <h2><span class="n">2</span> دامەزراندنی سیستەمەکە</h2>
+        <ol>
+          <li>«دامەزراندنی سیستەمی نوێ» هەڵبژێرە، ناوی مارکێت و ناوی بەڕێوەبەر و PIN بنووسە.</li>
+          <li>کاتی کار (هاوین و زستان) دابنێ.</li>
+          <li>بۆ باک-ئەپ فۆڵدەری <code>D:\MR Market\Backup</code> هەڵبژێرە و لە Chrome <b>Allow</b> دابگرە.</li>
+          <li><b>کلیلی گەڕاندنەوە</b> لەسەر کاغەزێک بنووسە و لە ماڵەوە دایبنێ (بۆ کاتێک PIN لەبیر دەچێت).</li>
+        </ol>
+      </section>
+
+      <section class="card">
+        <h2><span class="n">3</span> فلاش بۆ باک-ئەپی دووەم</h2>
+        <p>ڕێکخستن ← باک-ئەپ ← «زیادکردنی فۆڵدەر یان فلاش» ← فۆڵدەرێک لەسەر فلاشەکە. هەفتانە فلاشێکی تر بگۆڕەوە و لە ماڵەوە دایبنێ، بۆ ئەوەی ئەگەر لاپتۆپ تێکچوو یان دزرا، داتاکان بمێنن.</p>
+      </section>
+
+      <section class="card">
+        <h2><span class="n">4</span> پرینتەر (ئەگەر هەبێت)</h2>
+        <p>پرینتەری وەسڵ لە ویندۆزدا وەک <b>Default printer</b> دابنێ. پاشان: ڕێکخستن ← چاپکردن ← چالاککردن ← چاپی تاقیکردنەوە. ئایکۆنی MR Market بێ پرسیار چاپ دەکات.</p>
+      </section>
+
+      <section class="card">
+        <h2><span class="n">5</span> گۆڕینی لاپتۆپ</h2>
+        <ol>
+          <li>لە لاپتۆپی کۆن: ڕێکخستن ← باک-ئەپ ← «ئێستا باک-ئەپ بکە» (یان فایلی <code>MRMarket-latest.mrbackup</code> لە فلاشەکە).</li>
+          <li>لە لاپتۆپی نوێ: هەنگاوی 1 بکە، پاشان لە سەرەتاوە «گەڕاندنەوە لە باک-ئەپ» هەڵبژێرە و فایلەکە بدە.</li>
+          <li>هەموو کاڵا، فرۆشتن، قەرز و بەکارهێنەرەکان وەک خۆیان دەگەڕێنەوە.</li>
+        </ol>
+      </section>
+
+      <section class="card">
+        <h2><span class="n">6</span> مۆبایلی بەڕێوەبەر</h2>
+        <p>ڕاپۆرتی فرۆشتن و قەرز لە مۆبایل: ڕێکخستن ← ڕاپۆرت لە مۆبایل (هەنگاوەکانی Firebase لەوێ نووسراون).</p>
+        <p><a class="btn blue" href="../m/">کردنەوەی ئەپی مۆبایل</a></p>
+      </section>
+
+      <p class="muted" style="text-align: center">MR Market · <a href="../">کردنەوەی سیستەمەکە</a></p>
+    </main>
+  </body>
+</html>

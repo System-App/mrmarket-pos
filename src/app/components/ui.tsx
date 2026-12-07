@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { createPortal } from 'preact/compat';
 import { Delete, X } from 'lucide-preact';
 import { formatNumber, formatQty, parseAmount } from '../../core/money';
 import { toLatinDigits } from '../../core/text';
@@ -155,7 +156,9 @@ export function Dialog({
       if (i >= 0) dialogStack.splice(i, 1);
     };
   }, []);
-  return (
+  // Dialogs are drawn at the top of the page (a portal), so a dialog opened
+  // from inside another dialog is never clipped or covered by its parent.
+  return createPortal(
     <div class="overlay" onMouseDown={(e) => closeOnBackdrop && e.target === e.currentTarget && onClose?.()}>
       <div class={`dialog ${size ?? ''}`} ref={ref} role="dialog" aria-modal="true">
         <div class="dialog-head">
@@ -170,7 +173,8 @@ export function Dialog({
         <div class="dialog-body">{children}</div>
         {footer && <div class="dialog-foot">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

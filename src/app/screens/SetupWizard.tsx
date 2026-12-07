@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { ArchiveRestore, CircleCheck, FolderOpen, HardDrive, KeyRound, Sparkles, Store, TriangleExclamationPoint } from 'lucide-preact';
+import { ArchiveRestore, CircleCheck, Cloud, FolderOpen, HardDrive, KeyRound, Sparkles, Store, TriangleExclamationPoint } from 'lucide-preact';
 import { DEFAULT_SCHEDULE, type WorkSchedule } from '../../core/businessDay';
 import { formatDateTime } from '../../core/dates';
 import { isValidPin, isWeakPin } from '../../core/crypto';
@@ -10,9 +10,11 @@ import { addTarget, fsSupported, runBackup } from '../../services/backupService'
 import { initialized, loadSettings, toast, errorMessage } from '../state';
 import { Field, PinEntry, Spinner, Num } from '../components/ui';
 import { MonthDayInput, TimeInput } from '../components/pickers';
+import { parseConnectionCode } from '../../core/phoneCode';
+import { parseFirebaseConfig } from './settings/Mobile';
 import { formatNumber } from '../../core/money';
 
-type Step = 'welcome' | 'market' | 'pin' | 'pin2' | 'hours' | 'backup' | 'key' | 'restore';
+type Step = 'welcome' | 'market' | 'pin' | 'pin2' | 'hours' | 'backup' | 'key' | 'restore' | 'cloud';
 
 export function SetupWizard() {
   const [step, setStep] = useState<Step>('welcome');
@@ -124,6 +126,15 @@ export function SetupWizard() {
                 <span>
                   <b style={{ fontSize: 18 }}>گەڕاندنەوە لە باک-ئەپ</b>
                   <div class="muted">کاتێک لاپتۆپ گۆڕدراوە: هەموو داتاکان لە فایلی باک-ئەپەوە دەگەڕێنەوە</div>
+                </span>
+              </button>
+              <button class="choice" onClick={() => setStep('cloud')}>
+                <span class="ci" style={{ background: 'var(--surface-3)', color: 'var(--text-2)' }}>
+                  <Cloud size={26} />
+                </span>
+                <span>
+                  <b style={{ fontSize: 18 }}>گەڕاندنەوە لە ئینتەرنێت (Firebase)</b>
+                  <div class="muted">ئەگەر فایلی باک-ئەپ نییە بەڵام «ڕاپۆرت لە مۆبایل» چالاک بووە</div>
                 </span>
               </button>
             </div>
@@ -309,6 +320,17 @@ export function SetupWizard() {
             </div>
           )}
 
+          {step === 'cloud' && (
+            <CloudRestore
+              onBack={() => setStep('welcome')}
+              onDone={async () => {
+                await loadSettings();
+                setRestored(true);
+                setStep('backup');
+              }}
+            />
+          )}
+
           {step === 'restore' && (
             <div class="col" style={{ gap: 14 }}>
               <h2 style={{ margin: 0 }}>
@@ -368,6 +390,66 @@ export function SetupWizard() {
             </div>
           )}
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** New laptop, no backup file: download the cloud copy (full copy + later changes). */
+function CloudRestore({ onBack, onDone }: { onBack: () => void; onDone: () => Promise<void> }) {
+  const [code, setCode] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  async function run() {
+    setError(null);
+    const info = parseConnectionCode(code);
+    const cfg = info ? { apiKey: info.apiKey, authDomain: info.authDomain, projectId: info.projectId, appId: info.appId } : parseFirebaseConfig(code);
+    if (!cfg) return setError('کۆدی پەیوەستبوون یان firebaseConfig دروست نییە');
+    setBusy(true);
+    try {
+      const engine = await import('../../services/syncEngine');
+      setProgress('چوونەژوورەوە…');
+      await engine.signInLaptop(cfg, email, password);
+      const result = await engine.restoreFromCloud(cfg, info?.storeId ?? 'main', setProgress);
+      setProgress(`گەڕایەوە: کۆپی ${formatDateTime(result.createdAt)} + ${formatNumber(result.batches)} کۆمەڵە گۆڕانکاری`);
+      await onDone();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div class="col" style={{ gap: 14 }}>
+      <h2 style={{ margin: 0 }}>
+        <Cloud size={22} /> گەڕاندنەوە لە Firebase
+      </h2>
+      <p class="muted" style={{ margin: 0 }}>
+        کۆدی پەیوەستبوون (لە ئەپی مۆبایلی بەڕێوەبەر: زیاتر ← کۆدی پەیوەستبوون) یان firebaseConfig لە Firebase Console دابنێ، پاشان ئیمەیڵ و وشەی نهێنیی هەژماری لاپتۆپ.
+      </p>
+      <textarea class="textarea" dir="ltr" rows={4} value={code} placeholder="MRMC1:…" onInput={(e) => setCode((e.target as HTMLTextAreaElement).value)} />
+      <div class="grid-2">
+        <Field label="ئیمەیڵی لاپتۆپ">
+          <input class="input" dir="ltr" type="email" value={email} onInput={(e) => setEmail((e.target as HTMLInputElement).value)} />
+        </Field>
+        <Field label="وشەی نهێنی">
+          <input class="input" dir="ltr" type="password" value={password} onInput={(e) => setPassword((e.target as HTMLInputElement).value)} />
+        </Field>
+      </div>
+      {progress && <div class="muted">{progress}</div>}
+      {error && <div class="banner bad" style={{ borderRadius: 12 }}>{error}</div>}
+      <div class="row" style={{ justifyContent: 'space-between' }}>
+        <button class="btn soft" onClick={onBack} disabled={busy}>
+          گەڕانەوە
+        </button>
+        <button class="btn primary" disabled={busy || !code.trim() || !email || !password} onClick={() => void run()}>
+          {busy ? <Spinner /> : 'داگرتن و گەڕاندنەوە'}
+        </button>
       </div>
     </div>
   );

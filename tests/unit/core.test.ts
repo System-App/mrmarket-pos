@@ -206,3 +206,17 @@ describe('pdf', () => {
     expect(pageCuts(2100, 1000, [])).toEqual([1000, 2000]);
   });
 });
+
+import { makeConnectionCode, parseConnectionCode } from '../../src/core/phoneCode';
+
+describe('phone connection code', () => {
+  it('round-trips and rejects junk', () => {
+    const info = { apiKey: 'AIzaSyD-x_y', authDomain: 'mrm.firebaseapp.com', projectId: 'mrm', appId: '1:2:web:3', storeId: 'main' };
+    const code = makeConnectionCode(info);
+    expect(code.startsWith('MRMC1:')).toBe(true);
+    expect(code).not.toMatch(/[+/=]/);
+    expect(parseConnectionCode(`  ${code}\n`)).toEqual(info);
+    expect(parseConnectionCode('MRMC1:@@@')).toBeNull();
+    expect(parseConnectionCode('hello')).toBeNull();
+  });
+});
