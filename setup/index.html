@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ckb" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>دامەزراندنی MR Market لەسەر لاپتۆپ</title>
+    <link rel="icon" href="../favicon.ico" />
+    <style>
+      @font-face { font-family: 'Vazirmatn'; src: url('../fonts/Vazirmatn-wght.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+      @font-face { font-family: 'MR Kufi'; src: url('../fonts/NotoKufiArabic-arabic-wght.woff2') format('woff2'); font-weight: 100 900; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC; }
+      @font-face { font-family: 'MR Kufi'; src: url('../fonts/NotoKufiArabic-latin-wght.woff2') format('woff2'); font-weight: 100 900; font-display: swap; unicode-range: U+0000-00FF; }
+      @font-face { font-family: 'MR Figures'; src: url('../fonts/Baloo2-latin-wght.woff2') format('woff2'); font-weight: 400 800; font-display: swap; unicode-range: U+0030-0039; }
+      :root { --navy: #00246c; --navy-3: #0b2f80; --blue: #0033a6; --orange: #fd7e03; --bg: #edf1f8; --text: #0e1a3c; --muted: #46527a; --border: #dfe5ef; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Vazirmatn', 'Segoe UI', Tahoma, sans-serif; line-height: 1.8; }
+      header { background: radial-gradient(90% 120% at 50% 20%, #1450da 0%, var(--navy) 55%, #001a52 100%); color: #fff; padding: 26px 20px 30px; text-align: center; box-shadow: inset 0 -4px 0 var(--orange); }
+      header img { width: 150px; filter: drop-shadow(0 16px 20px rgba(0, 0, 0, 0.35)); }
+      header h1 { margin: 6px 0 0; font-size: 26px; font-family: 'MR Kufi', 'Vazirmatn', sans-serif; }
+      .awning-wrap { filter: drop-shadow(0 3px 2px rgba(0, 30, 90, 0.16)); }
+      .awning {
+        --w: 34px; --body: 14px; --drop: 9px;
+        height: calc(var(--body) + var(--drop));
+        background: linear-gradient(180deg, rgba(0, 18, 64, 0.32) 0, rgba(0, 18, 64, 0) 7px), linear-gradient(90deg, #fff 0 25%, var(--orange) 25% 75%, #fff 75%) 50% 0 / calc(var(--w) * 2) 100% repeat-x;
+        -webkit-mask: radial-gradient(ellipse calc(var(--w) / 2) var(--drop) at 50% var(--body), #000 calc(100% - 0.7px), transparent) 50% 0 / var(--w) 100% repeat-x, linear-gradient(#000 0 0) 0 0 / 100% calc(var(--body) + 0.5px) no-repeat;
+        mask: radial-gradient(ellipse calc(var(--w) / 2) var(--drop) at 50% var(--body), #000 calc(100% - 0.7px), transparent) 50% 0 / var(--w) 100% repeat-x, linear-gradient(#000 0 0) 0 0 / 100% calc(var(--body) + 0.5px) no-repeat;
+      }
+      main { max-width: 860px; margin: 22px auto 40px; padding: 0 16px; display: flex; flex-direction: column; gap: 14px; }
+      .card { background: #fff; border-radius: 16px; padding: 22px; border: 1px solid var(--border); }
+      h2 { margin: 0 0 8px; font-size: 19px; display: flex; align-items: center; gap: 12px; font-family: 'MR Kufi', 'Vazirmatn', sans-serif; color: var(--navy); }
+      .n { width: 36px; height: 36px; border-radius: 12px; background: var(--orange); color: #fff; display: inline-flex; align-items: center; justify-content: center; font: 800 19px 'MR Figures', 'Vazirmatn', sans-serif; flex: none; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.18); }
+      .btn { display: inline-flex; align-items: center; gap: 8px; background: linear-gradient(180deg, #f97b05, #e56900); color: #fff; text-decoration: none; font-weight: 800; padding: 13px 24px; border-radius: 14px; font-size: 17px; box-shadow: 0 3px 0 #b85200, 0 10px 20px -6px rgba(238, 112, 0, 0.45); }
+      .btn:active { transform: translateY(3px); box-shadow: none; }
+      .btn.blue { background: linear-gradient(180deg, #0b44c8, var(--blue)); box-shadow: 0 3px 0 #00185a; }
+      code, .ltr { direction: ltr; unicode-bidi: isolate; font-family: Consolas, monospace; background: #eef2fb; padding: 1px 6px; border-radius: 6px; }
+      ol, ul { margin: 6px 0; padding-inline-start: 22px; }
+      .muted { color: var(--muted); }
+      .warn { background: #fff6d6; color: #6e5100; border-radius: 12px; padding: 10px 14px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <img src="../icons/logo-360.webp" alt="MR Market" />
+      <h1>دامەزراندنی MR Market لەسەر لاپتۆپ</h1>
+      <div>تەنها یەکجار، نزیکەی 5 خولەک</div>
+    </header>
+    <div class="awning-wrap" aria-hidden="true"><div class="awning"></div></div>
+    <main>
+      <section class="card">
+        <h2><span class="n">1</span> فایلی دامەزراندن</h2>
+        <p>ئەم فایلە ئایکۆنی MR Market لەسەر دێسکتۆپ دروست دەکات، وای لێ دەکات کاتێک ویندۆز دەکرێتەوە سیستەمەکە خۆی بکرێتەوە (چ ویندۆز وشەی نهێنیی هەبێت چ نا)، و داتا و باک-ئەپەکان لە دیسکی <span class="ltr">D:</span> دادەنێت.</p>
+        <p><a class="btn" href="./MRMarket-Setup.cmd" download>داگرتنی MRMarket-Setup.cmd</a></p>
+        <ol>
+          <li>فایلەکە دابگرە و دووجار کلیکی لێ بکە.</li>
+          <li>ئەگەر ویندۆز نووسی «Windows protected your PC»: کلیک لە <b>More info</b> بکە، پاشان <b>Run anyway</b>.</li>
+          <li>کاتێک نووسی «ئامادەیە»، سیستەمەکە خۆی دەکرێتەوە.</li>
+        </ol>
+        <div class="warn">پێش ئەمە Google Chrome دەبێت دامەزرابێت. پێویستە یەکەمجار ئینتەرنێت هەبێت؛ دواتر بێ ئینتەرنێت کار دەکات.</div>
+      </section>
+
+      <section class="card">
+        <h2><span class="n">2</span> دامەزراندنی سیستەمەکە</h2>
+        <ol>
+          <li>«دامەزراندنی سیستەمی نوێ» هەڵبژێرە، ناوی مارکێت و ناوی بەڕێوەبەر و PIN بنووسە.</li>
+          <li>کاتی کار (هاوین و زستان) دابنێ.</li>
+          <li>بۆ باک-ئەپ فۆڵدەری <code>D:\MR Market\Backup</code> هەڵبژێرە و لە Chrome <b>Allow</b> دابگرە.</li>
+          <li><b>کلیلی گەڕاندنەوە</b> لەسەر کاغەزێک بنووسە و لە ماڵەوە دایبنێ (بۆ کاتێک PIN لەبیر دەچێت).</li>
+        </ol>
+      </section>
+
+      <section class="card">
+        <h2><span class="n">3</span> فلاش بۆ باک-ئەپی دووەم</h2>
+        <p>ڕێکخستن ← باک-ئەپ ← «زیادکردنی فۆڵدەر یان فلاش» ← فۆڵدەرێک لەسەر فلاشەکە. هەفتانە فلاشێکی تر بگۆڕەوە و لە ماڵەوە دایبنێ، بۆ ئەوەی ئەگەر لاپتۆپ تێکچوو یان دزرا، داتاکان بمێنن.</p>
+      </section>
+
+      <section class="card">
+        <h2><span class="n">4</span> پرینتەر (ئەگەر هەبێت)</h2>
+        <p>پرینتەری وەسڵ لە ویندۆزدا وەک <b>Default printer</b> دابنێ. پاشان: ڕێکخستن ← چاپکردن ← چالاککردن ← چاپی تاقیکردنەوە. ئایکۆنی MR Market بێ پرسیار چاپ دەکات.</p>
+      </section>
+
+      <section class="card">
+        <h2><span class="n">5</span> گۆڕینی لاپتۆپ</h2>
+        <ol>
+          <li>لە لاپتۆپی کۆن: ڕێکخستن ← باک-ئەپ ← «ئێستا باک-ئەپ بکە» (یان فایلی <code>MRMarket-latest.mrbackup</code> لە فلاشەکە).</li>
+          <li>لە لاپتۆپی نوێ: هەنگاوی 1 بکە، پاشان لە سەرەتاوە «گەڕاندنەوە لە باک-ئەپ» هەڵبژێرە و فایلەکە بدە.</li>
+          <li>هەموو کاڵا، فرۆشتن، قەرز و بەکارهێنەرەکان وەک خۆیان دەگەڕێنەوە.</li>
+        </ol>
+      </section>
+
+      <section class="card">
+        <h2><span class="n">6</span> مۆبایلی بەڕێوەبەر</h2>
+        <p>ڕاپۆرتی فرۆشتن و قەرز لە مۆبایل: ڕێکخستن ← ڕاپۆرت لە مۆبایل (هەنگاوەکانی Firebase لەوێ نووسراون).</p>
+        <p><a class="btn blue" href="../m/">کردنەوەی ئەپی مۆبایل</a></p>
+      </section>
+
+      <p class="muted" style="text-align: center"><a href="../">کردنەوەی سیستەمی MR Market</a></p>
+    </main>
+  </body>
+</html>
