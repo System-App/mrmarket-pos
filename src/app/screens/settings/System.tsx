@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { Camera, Cpu, Download, FileClock, MonitorDown, ScanBarcode, ShieldCheck } from 'lucide-preact';
 import { formatDateTime } from '../../../core/dates';
 import { formatNumber } from '../../../core/money';
@@ -6,9 +6,9 @@ import { checkBarcode } from '../../../core/barcode';
 import { buildXlsx } from '../../../core/xlsx';
 import { db } from '../../../db/db';
 import { verifyIntegrity } from '../../../db/integrity';
-import { scanner } from '../../../services/scanner';
+import { charFromEvent, DEFAULT_SCANNER_OPTIONS, scanner, speedForMeasured } from '../../../services/scanner';
 import { sounds } from '../../../services/sound';
-import { errorMessage, installPrompt, toast } from '../../state';
+import { errorMessage, installPrompt, settings, toast, updateSettings } from '../../state';
 import { loadCatalog } from '../../catalog';
 import { useLive } from '../../useLive';
 import { downloadBytes } from '../../download';
@@ -130,12 +130,28 @@ export function SystemSettings() {
   );
 }
 
+/** Keys that reached the system in one go (until Enter, Tab or a second of silence). */
+interface RawLine {
+  text: string;
+  count: number;
+  /** Average and longest milliseconds between two keys. */
+  avg: number;
+  max: number;
+  suffix: 'enter' | 'tab' | 'none';
+  recognized: boolean;
+}
+
+const SUFFIX_LABEL: Record<string, string> = { enter: 'Enter', tab: 'Tab', none: 'بێ پیت' };
+
 function ScannerTest() {
   const [log, setLog] = useState(() => scanner.history.slice(0, 10));
   const [camera, setCamera] = useState(false);
+  const [raw, setRaw] = useState<RawLine | null>(null);
+  const lastScan = useRef(0);
   useEffect(
     () =>
       scanner.push((code) => {
+        lastScan.current = performance.now();
         sounds.beep();
         setLog(scanner.history.slice(0, 10));
         void code;
@@ -143,10 +159,70 @@ function ScannerTest() {
       }),
     [],
   );
+  useEffect(() => {
+    // Watches every key, scan or not, so a scanner that is not recognised can be
+    // measured. Registered after the scanner service, so it learns whether the
+    // same keys were taken as a scan.
+    let line: { chars: string[]; times: number[] } | null = null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const end = (suffix: RawLine['suffix']) => {
+      if (timer) clearTimeout(timer);
+      timer = null;
+      const l = line;
+      line = null;
+      if (!l) return;
+      const gaps = l.times.slice(1).map((t, i) => t - l.times[i]);
+      const avg = gaps.length ? gaps.reduce((x, y) => x + y, 0) / gaps.length : 0;
+      const max = gaps.length ? Math.max(...gaps) : 0;
+      setRaw({ text: l.chars.join(''), count: l.chars.length, avg: Math.round(avg), max: Math.round(max), suffix, recognized: lastScan.current >= l.times[0] });
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.key === 'Enter' || e.code === 'Enter' || e.code === 'NumpadEnter') return end('enter');
+      if (e.key === 'Tab' || e.code === 'Tab') return end('tab');
+      const ch = charFromEvent(e);
+      if (ch === null) return;
+      if (!line) line = { chars: [], times: [] };
+      line.chars.push(ch);
+      line.times.push(e.timeStamp || performance.now());
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => end('none'), 1000);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      if (timer) clearTimeout(timer);
+    };
+  }, []);
+
+  const current = settings.value.scanner;
+  const slowMode = current.maxAvgGap > DEFAULT_SCANNER_OPTIONS.maxAvgGap || current.resetGap > DEFAULT_SCANNER_OPTIONS.resetGap;
+  const missed = raw && !raw.recognized ? raw : null;
+  const speed = missed && missed.count >= 6 ? speedForMeasured(missed.avg, missed.max) : null;
+
+  async function learn() {
+    if (!speed) return;
+    try {
+      await updateSettings((x) => ({ ...x, scanner: speed }));
+      setRaw(null);
+      toast('سکانەرەکە ناسێنرا. دووبارە سکانی بکە.', 'success');
+    } catch (e) {
+      toast(errorMessage(e), 'error');
+    }
+  }
+  async function reset() {
+    try {
+      await updateSettings((x) => ({ ...x, scanner: { maxAvgGap: DEFAULT_SCANNER_OPTIONS.maxAvgGap, resetGap: DEFAULT_SCANNER_OPTIONS.resetGap } }));
+      toast('خێرایی سکانەر گەڕایەوە بۆ بنەڕەت.', 'success');
+    } catch (e) {
+      toast(errorMessage(e), 'error');
+    }
+  }
+
   return (
     <Section
       title="تاقیکردنەوەی سکانەر"
-      hint="لێرەدا هەر بارکۆدێک سکان بکەیت پیشان دەدرێت. ئەگەر سکانەرەکە کار ناکات، با پیتی Enter لە کۆتایی بنێرێت (زۆربەی سکانەرەکان وان)."
+      hint="لێرەدا هەر بارکۆدێک سکان بکەیت پیشان دەدرێت. ئەگەر سکانەرەکە بیپ دەکات بەڵام هیچ دەرناکەوێت، سەرەتا کلیک لە ناو ئەم پەنجەرەیە بکە."
       icon={<ScanBarcode size={22} color="var(--blue)" />}
     >
       <div class="card" style={{ overflow: 'hidden' }}>
@@ -173,7 +249,7 @@ function ScannerTest() {
                     <td>
                       <Num>{s.avgGap ? `${s.avgGap} ms` : '—'}</Num>
                     </td>
-                    <td>{s.suffix === 'enter' ? 'Enter' : s.suffix === 'tab' ? 'Tab' : s.suffix === 'none' ? 'بێ پیت' : s.suffix}</td>
+                    <td>{SUFFIX_LABEL[s.suffix] ?? s.suffix}</td>
                     <td>
                       <Num>{formatDateTime(s.at)}</Num>
                     </td>
@@ -184,6 +260,41 @@ function ScannerTest() {
           </table>
         )}
       </div>
+      {missed && (
+        <div class="scan-raw">
+          <b>پیتەکان گەیشتن، بەڵام وەک سکانەر نەناسرانەوە</b>
+          <div>
+            نووسراو: <bdi class="scan-log">{missed.text}</bdi>
+          </div>
+          <div class="muted">
+            <Num>{missed.count}</Num> پیت، بە ناوەندی <Num>{missed.avg}</Num> ms لە نێوان هەر دوو پیتێک. سیستەمەکە ئێستا تا <Num>{scanner.options.maxAvgGap}</Num> ms وەک سکانەر
+            وەریدەگرێت. کۆتایی: {SUFFIX_LABEL[missed.suffix]}.
+          </div>
+          {missed.count < 6 ? (
+            <div>بۆ ناساندنی سکانەرەکە، بارکۆدی کاڵایەک سکان بکە.</div>
+          ) : speed ? (
+            <div>
+              <button class="btn primary" onClick={() => void learn()}>
+                <ScanBarcode size={18} /> ناساندنی ئەم سکانەرە
+              </button>
+            </div>
+          ) : (
+            <div>
+              ئەم سکانەرە ئەوەندە هێواشە کە لە نووسینی دەست جیا ناکرێتەوە. لە کتێبی ڕێنماییەکەیدا خێرایی ناردنی بەرز بکەرەوە، یان سکانەرێکی کێبڵدار بەکاربهێنە.
+            </div>
+          )}
+        </div>
+      )}
+      {slowMode && (
+        <div class="row" style={{ alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <span class="hint" style={{ margin: 0 }}>
+            ئەم لاپتۆپە بۆ سکانەرێکی هێواش ڕێکخراوە (تا <Num>{scanner.options.maxAvgGap}</Num> ms).
+          </span>
+          <button class="btn ghost sm" onClick={() => void reset()}>
+            گەڕاندنەوە بۆ بنەڕەت
+          </button>
+        </div>
+      )}
       <div>
         <button class="btn soft" onClick={() => setCamera(true)}>
           <Camera size={18} /> سکان بە کامێرا

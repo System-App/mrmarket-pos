@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { charFromEvent, ScannerService } from '../../src/services/scanner';
+import { charFromEvent, optionsForSpeed, ScannerService, speedForMeasured } from '../../src/services/scanner';
 
 type K = { code: string; key: string; shiftKey?: boolean; caps?: boolean };
 
@@ -95,5 +95,33 @@ describe('scanner', () => {
     off();
     s.emit('123456');
     expect(order).toEqual(['new', 'old']);
+  });
+
+  it('learns a slow wireless scanner and still ignores short typing', () => {
+    const s = new ScannerService();
+    const got: string[] = [];
+    s.push((c) => {
+      got.push(c);
+      return true;
+    });
+    // 50 ms between keys: too slow for the default setting.
+    run(s, digitsKeys('6261001002002'), 50, 'Enter');
+    expect(got).toEqual([]);
+
+    const speed = speedForMeasured(50, 70);
+    expect(speed).toEqual({ maxAvgGap: 80, resetGap: 115 });
+    s.configure(optionsForSpeed(speed!));
+    run(s, digitsKeys('6261001002002'), 50, 'Enter');
+    expect(got).toEqual(['6261001002002']);
+
+    // A quick "500" and Enter typed in a field is not a scan, even now.
+    run(s, digitsKeys('500'), 40, 'Enter');
+    expect(got).toEqual(['6261001002002']);
+  });
+
+  it('refuses to learn a scanner slower than typing', () => {
+    expect(speedForMeasured(90, 120)).toBeNull();
+    expect(optionsForSpeed({ maxAvgGap: 500, resetGap: 900 })).toMatchObject({ maxAvgGap: 120, resetGap: 250 });
+    expect(optionsForSpeed({ maxAvgGap: 35, resetGap: 60 })).toMatchObject({ maxAvgGap: 35, resetGap: 60, minLength: 3, idleEnd: 90 });
   });
 });

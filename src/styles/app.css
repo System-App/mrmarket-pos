@@ -3285,6 +3285,23 @@ button.list-item:hover {
   width: 260px;
   text-align: center;
 }
+.scan-raw {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--warning-soft);
+  color: var(--text);
+}
+.scan-raw > b {
+  color: var(--warning-ink);
+}
+.scan-raw .scan-log {
+  direction: ltr;
+  unicode-bidi: isolate;
+  word-break: break-all;
+}
 /* Only the QR code itself: the copy button's icon is an svg too. */
 .qr-img svg {
   display: block;

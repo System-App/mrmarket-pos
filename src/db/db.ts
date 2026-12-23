@@ -135,6 +135,7 @@ export const DEFAULT_SETTINGS: Settings = {
   printing: { enabled: false, paperWidth: 80, printByDefault: true, showLogo: true },
   backup: { intervalMinutes: 10, keepDaily: 30, keepMonthly: 12 },
   sync: { enabled: false, firebase: null, storeId: 'main', deviceEmail: '', managerUid: '' },
+  scanner: { maxAvgGap: 35, resetGap: 60 },
 };
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {

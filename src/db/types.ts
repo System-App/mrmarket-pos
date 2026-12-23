@@ -317,4 +317,6 @@ export interface Settings {
   printing: { enabled: boolean; paperWidth: 58 | 80; printByDefault: boolean; showLogo: boolean };
   backup: { intervalMinutes: number; keepDaily: number; keepMonthly: number };
   sync: { enabled: boolean; firebase: FirebaseWebConfig | null; storeId: string; deviceEmail: string; managerUid: string };
+  /** Milliseconds between the keys a barcode scanner types (raised for slow wireless scanners). */
+  scanner: { maxAvgGap: number; resetGap: number };
 }

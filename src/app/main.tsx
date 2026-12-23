@@ -1,9 +1,10 @@
 import '../styles/app.css';
 import { render } from 'preact';
+import { effect } from '@preact/signals';
 import { App, DuplicateWindow } from './App';
-import { initialized, installPrompt, loadSettings, now, online, clockWarning, type InstallPromptEvent } from './state';
+import { initialized, installPrompt, loadSettings, now, online, clockWarning, settings, type InstallPromptEvent } from './state';
 import { isInitialized } from '../db/users';
-import { scanner } from '../services/scanner';
+import { optionsForSpeed, scanner } from '../services/scanner';
 import { startUpdateWatch } from '../services/updates';
 import { db } from '../db/db';
 import { formatDateTime } from '../core/dates';
@@ -50,6 +51,8 @@ async function boot(): Promise<void> {
   await db.open();
   initialized.value = await isInitialized();
   await loadSettings();
+  // The scanner speed follows the settings, also when changed on the scanner test screen.
+  effect(() => scanner.configure(optionsForSpeed(settings.value.scanner)));
   scanner.attach();
   startUpdateWatch();
 

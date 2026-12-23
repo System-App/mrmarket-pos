@@ -74,6 +74,43 @@ export const DEFAULT_SCANNER_OPTIONS: ScannerOptions = {
   idleEnd: 90,
 };
 
+/** The speed a scanner was set to in the settings (milliseconds between keys). */
+export interface ScannerSpeed {
+  maxAvgGap: number;
+  resetGap: number;
+}
+
+/** The slowest scanner accepted: anything slower could be a fast typist. */
+export const SLOWEST_SCANNER_GAP = 120;
+
+/**
+ * Options for a scanner of the given speed. A slow scanner also needs at least
+ * 6 characters before Enter, so a person typing a short number and Enter in a
+ * field is never taken for a scan (every real code here has 8 or more).
+ */
+export function optionsForSpeed(speed: ScannerSpeed): ScannerOptions {
+  const maxAvgGap = Math.min(SLOWEST_SCANNER_GAP, Math.max(DEFAULT_SCANNER_OPTIONS.maxAvgGap, speed.maxAvgGap));
+  const resetGap = Math.min(250, Math.max(DEFAULT_SCANNER_OPTIONS.resetGap, speed.resetGap));
+  const slow = maxAvgGap > DEFAULT_SCANNER_OPTIONS.maxAvgGap;
+  return {
+    maxAvgGap,
+    resetGap,
+    minLength: slow ? 6 : DEFAULT_SCANNER_OPTIONS.minLength,
+    minLengthNoSuffix: DEFAULT_SCANNER_OPTIONS.minLengthNoSuffix,
+    idleEnd: Math.max(DEFAULT_SCANNER_OPTIONS.idleEnd, resetGap + 30),
+  };
+}
+
+/**
+ * The speed to set for a scanner measured on the scanner test screen, or null
+ * when it is too slow to tell apart from typing.
+ */
+export function speedForMeasured(avgGap: number, maxGap: number): ScannerSpeed | null {
+  const maxAvgGap = Math.max(DEFAULT_SCANNER_OPTIONS.maxAvgGap, Math.ceil(avgGap * 1.5 + 5));
+  if (maxAvgGap > SLOWEST_SCANNER_GAP) return null;
+  return { maxAvgGap, resetGap: Math.min(250, Math.max(DEFAULT_SCANNER_OPTIONS.resetGap, Math.ceil(maxGap * 1.5 + 10))) };
+}
+
 interface Burst {
   chars: string[];
   times: number[];
@@ -101,6 +138,15 @@ export class ScannerService {
 
   constructor(opts: Partial<ScannerOptions> = {}) {
     this.opts = { ...DEFAULT_SCANNER_OPTIONS, ...opts };
+  }
+
+  /** Applies the scanner speed from the settings. */
+  configure(opts: ScannerOptions): void {
+    this.opts = { ...opts };
+  }
+
+  get options(): ScannerOptions {
+    return { ...this.opts };
   }
 
   attach(target: Window = window): void {
