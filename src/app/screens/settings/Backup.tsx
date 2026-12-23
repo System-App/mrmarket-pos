@@ -111,7 +111,7 @@ export function BackupSettings() {
           </button>
         </div>
         <div class="hint">
-          پێشنیار: یەکەم شوێن <b dir="ltr">D:\MR Market\Backup</b>، دووەم فلاشێک کە هەمیشە لە لاپتۆپەکەدایە. هەفتانە فلاشێکی تر بگۆڕەوە و لە ماڵەوە دایبنێ. هەر فۆڵدەرێک
+          پێشنیار: یەکەم شوێن <b dir="ltr">D:\MR Market\Backup</b> (یان <b dir="ltr">C:\MR Market\Backup</b> ئەگەر دیسکی D نییە)، دووەم فلاشێک کە هەمیشە لە لاپتۆپەکەدایە. هەفتانە فلاشێکی تر بگۆڕەوە و لە ماڵەوە دایبنێ. هەر فۆڵدەرێک
           فایلی <b dir="ltr">MRMarket-latest{BACKUP_EXTENSION}</b> (نوێترین) و فایلی ڕۆژانەی تێدایە.
         </div>
       </Section>

@@ -270,8 +270,11 @@ export function SetupWizard() {
                   <HardDrive size={22} /> شوێنی باک-ئەپ
                 </h2>
                 <p class="muted" style={{ margin: 0 }}>
-                  سیستەمەکە هەر 10 خولەک جارێک و لە کاتی داخستنی شەفتدا بە ئۆتۆماتیکی باک-ئەپ دەکات. فۆڵدەرێک هەڵبژێرە لەسەر دیسکی D، بۆ نموونە
-                  <bdi class="num"> D:\MR Market\Backup</bdi>. دواتر دەتوانیت فلاشیش زیاد بکەیت.
+                  سیستەمەکە هەر 10 خولەک جارێک و لە کاتی داخستنی شەفتدا بە ئۆتۆماتیکی باک-ئەپ دەکات. فۆڵدەری
+                  <bdi class="num"> D:\MR Market\Backup </bdi>
+                  هەڵبژێرە، یان
+                  <bdi class="num"> C:\MR Market\Backup </bdi>
+                  ئەگەر لاپتۆپەکە دیسکی D ـی نییە. دواتر فلاشێکیش زیاد بکە.
                 </p>
                 {fsSupported ? (
                   <button class="choice" onClick={() => void chooseFolder()}>
