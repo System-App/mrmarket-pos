@@ -281,12 +281,12 @@ export function MobileSettings() {
         <Section title="5. مۆبایلی بەڕێوەبەر" hint="لە ئایفۆن: لینکەکە لە Safari بکەرەوە ← Share ← Add to Home Screen. لە ئەندرۆید: Chrome ← Install app. پاشان ئەپەکە بکەرەوە و کۆدی پەیوەستبوون سکان بکە." icon={<QrCode size={22} color="var(--blue)" />}>
           <div class="qr-pair">
             <div class="qr-card">
-              <div dangerouslySetInnerHTML={{ __html: qrSvg(PHONE_URL, 4) }} />
+              <div class="qr-img" dangerouslySetInnerHTML={{ __html: qrSvg(PHONE_URL, 4) }} />
               <b>1. کردنەوەی ئەپی مۆبایل</b>
               <span class="hint" dir="ltr">{PHONE_URL}</span>
             </div>
             <div class="qr-card">
-              <div dangerouslySetInnerHTML={{ __html: qrSvg(code, 4) }} />
+              <div class="qr-img" dangerouslySetInnerHTML={{ __html: qrSvg(code, 4) }} />
               <b>2. کۆدی پەیوەستبوون</b>
               <button class="btn soft sm" onClick={() => void copy(code)}>
                 <Copy size={16} /> کۆپیکردنی کۆد

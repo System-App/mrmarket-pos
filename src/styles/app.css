@@ -3285,7 +3285,9 @@ button.list-item:hover {
   width: 260px;
   text-align: center;
 }
-.qr-card svg {
+/* Only the QR code itself: the copy button's icon is an svg too. */
+.qr-img svg {
+  display: block;
   width: 200px;
   height: 200px;
 }
