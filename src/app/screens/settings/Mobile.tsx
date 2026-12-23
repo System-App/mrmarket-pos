@@ -157,7 +157,7 @@ export function MobileSettings() {
         </div>
         <ol class="guide-list">
           <li>
-            لە پڕۆژەکەدا: <b dir="ltr">Build → Authentication → Get started → Email/Password</b> چالاک بکە.
+            لە پڕۆژەکەدا: <b dir="ltr">Security → Authentication → Get started → Sign-in method → Email/Password</b> چالاک بکە.
           </li>
           <li>
             لە <b dir="ltr">Users → Add user</b> دوو هەژمار دروست بکە: یەکێک بۆ لاپتۆپ (بۆ نموونە <span dir="ltr">laptop@mrmarket.app</span>) و یەکێک بۆ مۆبایلی بەڕێوەبەر. وشەی نهێنیی بەهێز دابنێ.
@@ -166,7 +166,7 @@ export function MobileSettings() {
             لە <b dir="ltr">Authentication → Settings → User actions</b> ئەم دووانە بکوژێنەوە: <span dir="ltr">Enable create (sign-up)</span> و <span dir="ltr">Enable delete</span>. ئیتر کەس ناتوانێت هەژماری نوێ دروست بکات.
           </li>
           <li>
-            <b dir="ltr">Build → Firestore Database → Create database</b> ← <span dir="ltr">Production mode</span> ← شوێن: <span dir="ltr">europe-west</span> یان نزیکترین.
+            <b dir="ltr">Databases &amp; Storage → Firestore → Create database</b> ← <span dir="ltr">Database ID: (default)</span> ← <span dir="ltr">Production mode</span> ← شوێن: <span dir="ltr">europe-west</span> یان نزیکترین.
           </li>
           <li>
             <b dir="ltr">Project settings → General → Your apps → Web (&lt;/&gt;)</b> ← ناوێک ← <span dir="ltr">Register app</span> ← بەشی <span dir="ltr">firebaseConfig</span> کۆپی بکە و لێرەی خوارەوە دایبنێ.
@@ -239,7 +239,7 @@ export function MobileSettings() {
       )}
 
       {s.firebase && account && (
-        <Section title="3. یاساکانی پاراستن (Rules)" hint="UIDی هەژماری مۆبایلی بەڕێوەبەر لە Authentication → Users کۆپی بکە و لێرە دایبنێ. پاشان دەقی خوارەوە کۆپی بکە و لە Firestore Database → Rules دایبنێ و Publish بکە.">
+        <Section title="3. یاساکانی پاراستن (Rules)" hint="UIDی هەژماری مۆبایلی بەڕێوەبەر لە Authentication → Users کۆپی بکە و لێرە دایبنێ. پاشان دەقی خوارەوە کۆپی بکە و لە Firestore → Rules دایبنێ و Publish بکە.">
           <Field label="UIDی هەژماری مۆبایلی بەڕێوەبەر">
             <div class="row">
               <input class="input num" dir="ltr" value={managerUid} onInput={(e) => setManagerUid((e.target as HTMLInputElement).value.trim())} />
