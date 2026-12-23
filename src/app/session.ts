@@ -89,6 +89,11 @@ export function touch(): void {
   lastActivity = Date.now();
 }
 
+/** Milliseconds since the last tap, click or key. */
+export function idleMs(): number {
+  return Date.now() - lastActivity;
+}
+
 export function startIdleWatch(): void {
   const events = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
   for (const e of events) window.addEventListener(e, touch, { passive: true, capture: true });

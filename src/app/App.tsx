@@ -230,9 +230,9 @@ function Shell() {
         <ShiftBanner />
         {updateReady.value && isManager.value && (
           <div class="banner info">
-            وەشانێکی نوێی سیستەمەکە ئامادەیە.
+            وەشانێکی نوێی سیستەمەکە ئامادەیە. کاتێک لاپتۆپەکە بۆ ماوەیەک بەکارنەهێنرا و سەبەتە بەتاڵ بوو، خۆی نوێ دەبێتەوە.
             <button class="btn sm blue" style={{ marginInlineStart: 'auto' }} onClick={() => void applyUpdate()}>
-              باک-ئەپ و نوێکردنەوە
+              ئێستا نوێی بکەرەوە
             </button>
           </div>
         )}
