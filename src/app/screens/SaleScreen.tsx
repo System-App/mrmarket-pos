@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { memo } from 'preact/compat';
 import {
   BadgePercent,
   Banknote,
@@ -134,6 +135,20 @@ function SaleView() {
   catalogVersion.value; // re-render when products change
   const user = currentUser.value!;
   const lines = cart.value;
+  // The tile panel is drawn only when its own inputs change, not on every key
+  // typed in the search field or every cart change.
+  const pickRef = useRef<(p: Product) => void>(() => undefined);
+  const cartEmpty = lines.length === 0;
+  const panel = useMemo(() => <QuickPanel onPick={(p) => pickRef.current(p)} cartEmpty={cartEmpty} />, [cartEmpty]);
+  pickRef.current = (p) => addProduct(p, null);
+  // Each cart row is drawn again only when its own line changes (memo), so a
+  // long cart stays quick to scan into.
+  const latestKey = lastAddedKey.value ?? lines[0]?.key;
+  const rowActions = useRef<RowActions>({
+    open: (l) => setDialog({ kind: 'line', line: l }),
+    remove: (l) => void askRemove(l),
+  }).current;
+
   const heldCount = useHeldCount(dialog);
 
   function flash(key: string) {
@@ -214,15 +229,19 @@ function SaleView() {
     });
   });
 
-  // Search as you type.
+  // Search as you type, a moment after the last key (a slow laptop then
+  // searches once per word, not once per letter).
   useEffect(() => {
     const q = query.trim();
     if (!q || /^\d+(\.\d+)?\*$/.test(toLatinDigits(q))) {
-      setResults([]);
+      setResults((r) => (r.length ? [] : r));
       return;
     }
-    setResults(searchProducts(q, 8));
-    setActiveResult(0);
+    const t = setTimeout(() => {
+      setResults(searchProducts(q, 8));
+      setActiveResult(0);
+    }, 90);
+    return () => clearTimeout(t);
   }, [query, catalogVersion.value]);
 
   async function askRemove(line: CartLine) {
@@ -467,48 +486,9 @@ function SaleView() {
               <div class="cart-empty-text">بارکۆد سکان بکە، ناوی کاڵا بنووسە، یان لە دوگمە خێراکان هەڵبژێرە</div>
             </div>
           ) : (
-            lines.map((l) => {
-              const product = l.productId ? getProduct(l.productId) : undefined;
-              const latest = l.key === (lastAddedKey.value ?? lines[0]?.key);
-              return (
-                <div key={l.key} class={`cart-line${latest ? ' latest' : ''}${flashKey === l.key ? ' flash' : ''}`}>
-                  <ProductBadge product={product ?? OPEN_PRICE_BADGE} size={46} soft />
-                  <button class="line-main" onClick={() => setDialog({ kind: 'line', line: l })}>
-                    <div class="name">{l.name}</div>
-                    <div class="meta">
-                      <Money value={l.unitPrice} />
-                      {l.unit === 'kg' ? ' / کیلۆ × ' : ' × '}
-                      <Qty milli={l.qtyMilli} unit={l.unit} />
-                      {l.originalPrice !== null && <span class="badge yellow" style={{ marginInlineStart: 6 }}>نرخ گۆڕدرا</span>}
-                    </div>
-                  </button>
-                  {l.unit === 'pc' ? (
-                    <div class="qty-stepper">
-                      <button
-                        aria-label="کەمکردنەوە"
-                        class={l.qtyMilli <= 1000 ? 'remove' : ''}
-                        onClick={() => (l.qtyMilli <= 1000 ? void askRemove(l) : setLineQty(l.key, l.qtyMilli - 1000))}
-                      >
-                        {l.qtyMilli <= 1000 ? <Trash2 size={19} /> : <Minus size={19} />}
-                      </button>
-                      <span class="q num" key={l.qtyMilli}>
-                        {formatQty(l.qtyMilli)}
-                      </span>
-                      <button aria-label="زیادکردن" onClick={() => setLineQty(l.key, l.qtyMilli + 1000)}>
-                        <Plus size={19} />
-                      </button>
-                    </div>
-                  ) : (
-                    <button class="btn sm soft" onClick={() => setDialog({ kind: 'line', line: l })}>
-                      <Scale size={17} /> <Qty milli={l.qtyMilli} unit="kg" />
-                    </button>
-                  )}
-                  <div class="total">
-                    <Money value={l.total} currency={false} />
-                  </div>
-                </div>
-              );
-            })
+            lines.map((l) => (
+              <CartRow key={l.key} line={l} product={l.productId ? getProduct(l.productId) : undefined} latest={l.key === latestKey} flash={flashKey === l.key} actions={rowActions} />
+            ))
           )}
         </div>
 
@@ -564,7 +544,7 @@ function SaleView() {
             <HandCoins size={26} /> قەرز <span class="kbd">F8</span>
           </button>
         </div>
-        <QuickPanel onPick={(p) => addProduct(p, null)} cartEmpty={lines.length === 0} />
+        {panel}
       </section>
 
       {camera && <CameraScanDialog onClose={() => setCamera(false)} />}
@@ -651,6 +631,64 @@ function SaleView() {
     </div>
   );
 }
+
+interface RowActions {
+  open: (line: CartLine) => void;
+  remove: (line: CartLine) => void;
+}
+
+const CartRow = memo(function CartRow({
+  line: l,
+  product,
+  latest,
+  flash,
+  actions,
+}: {
+  line: CartLine;
+  product: Product | undefined;
+  latest: boolean;
+  flash: boolean;
+  actions: RowActions;
+}) {
+  return (
+    <div class={`cart-line${latest ? ' latest' : ''}${flash ? ' flash' : ''}`}>
+      <ProductBadge product={product ?? OPEN_PRICE_BADGE} size={46} soft />
+      <button class="line-main" onClick={() => actions.open(l)}>
+        <div class="name">{l.name}</div>
+        <div class="meta">
+          <Money value={l.unitPrice} />
+          {l.unit === 'kg' ? ' / کیلۆ × ' : ' × '}
+          <Qty milli={l.qtyMilli} unit={l.unit} />
+          {l.originalPrice !== null && <span class="badge yellow" style={{ marginInlineStart: 6 }}>نرخ گۆڕدرا</span>}
+        </div>
+      </button>
+      {l.unit === 'pc' ? (
+        <div class="qty-stepper">
+          <button
+            aria-label="کەمکردنەوە"
+            class={l.qtyMilli <= 1000 ? 'remove' : ''}
+            onClick={() => (l.qtyMilli <= 1000 ? actions.remove(l) : setLineQty(l.key, l.qtyMilli - 1000))}
+          >
+            {l.qtyMilli <= 1000 ? <Trash2 size={19} /> : <Minus size={19} />}
+          </button>
+          <span class="q num" key={l.qtyMilli}>
+            {formatQty(l.qtyMilli)}
+          </span>
+          <button aria-label="زیادکردن" onClick={() => setLineQty(l.key, l.qtyMilli + 1000)}>
+            <Plus size={19} />
+          </button>
+        </div>
+      ) : (
+        <button class="btn sm soft" onClick={() => actions.open(l)}>
+          <Scale size={17} /> <Qty milli={l.qtyMilli} unit="kg" />
+        </button>
+      )}
+      <div class="total">
+        <Money value={l.total} currency={false} />
+      </div>
+    </div>
+  );
+});
 
 function useHeldCount(dep: unknown): number {
   const [n, setN] = useState(0);

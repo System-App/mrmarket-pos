@@ -117,6 +117,28 @@ interface Burst {
   target: HTMLInputElement | HTMLTextAreaElement | null;
   valueBefore: string;
   selStart: number | null;
+  /**
+   * Keys kept out of the focused field because they came at scanner speed
+   * (the real characters the keyboard layout produced). Typed into the field
+   * after all if the burst turns out to be a person typing.
+   */
+  held: string[];
+  /** Once a key is held, the rest of the burst is held too, so nothing changes order. */
+  holding: boolean;
+}
+
+/** Puts held-back characters into a field at the caret, as if typed. */
+function typeInto(t: HTMLInputElement | HTMLTextAreaElement, text: string): void {
+  try {
+    const start = t.selectionStart ?? t.value.length;
+    const end = t.selectionEnd ?? start;
+    t.setRangeText(text, start, end, 'end');
+  } catch {
+    // Some input types (number) have no selection: add to the end.
+    const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(t), 'value')?.set;
+    setter?.call(t, t.value + text);
+  }
+  t.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
 }
 
 function editable(el: EventTarget | null): HTMLInputElement | HTMLTextAreaElement | null {
@@ -130,6 +152,9 @@ export class ScannerService {
   private handlers: ScanHandler[] = [];
   private burst: Burst | null = null;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
+  /** When the last key was handled (page clock), to tell a quiet scanner from a busy page. */
+  private lastHandledAt = 0;
+  private idleWaits = 0;
   private opts: ScannerOptions;
   private attached = false;
   /** Last scans, newest first, for the scanner test screen. */
@@ -198,7 +223,7 @@ export class ScannerService {
       // characters were then appended to that field: take them off its end.
       const active = editable(typeof document === 'undefined' ? null : document.activeElement);
       if (!active || !active.isConnected) return;
-      const n = b.chars.length;
+      const n = b.chars.length - b.held.length;
       if (active.value.length >= n) {
         const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(active), 'value')?.set;
         setter?.call(active, active.value.slice(0, active.value.length - n));
@@ -207,7 +232,8 @@ export class ScannerService {
       return;
     }
     if (!t.isConnected) return;
-    // Remove the characters the scanner typed into the focused field.
+    // Remove the characters the scanner typed into the focused field (only the
+    // first ones: keys at scanner speed were held back and never reached it).
     if (t.value !== b.valueBefore) {
       const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(t), 'value')?.set;
       setter?.call(t, b.valueBefore);
@@ -230,11 +256,31 @@ export class ScannerService {
     const code = b.chars.join('');
     const gap = this.avgGap(b);
     const minLen = suffix === 'none' ? this.opts.minLengthNoSuffix : this.opts.minLength;
-    if (code.length < minLen || gap > this.opts.maxAvgGap) return false;
+    if (code.length < minLen || gap > this.opts.maxAvgGap) {
+      // A person typing fast: the held-back keys go into the field after all.
+      if (b.held.length && b.target?.isConnected) typeInto(b.target, b.held.join(''));
+      return false;
+    }
     this.restoreTarget(b);
     this.emit(code, Math.round(gap * 10) / 10, suffix);
     return true;
   }
+
+  /**
+   * The scanner went quiet without Enter. If the page was busy (this timer ran
+   * late), keys may still be waiting in the queue: let them in first, so a slow
+   * moment never cuts a scan in two.
+   */
+  private onIdle = (): void => {
+    const late = performance.now() - this.lastHandledAt - this.opts.idleEnd;
+    const pending = (navigator as Navigator & { scheduling?: { isInputPending?: () => boolean } }).scheduling?.isInputPending?.() ?? false;
+    if ((late > 40 || pending) && this.idleWaits < 5) {
+      this.idleWaits++;
+      this.idleTimer = setTimeout(this.onIdle, 15);
+      return;
+    }
+    this.finish('none');
+  };
 
   private onKeyDown = (e: KeyboardEvent): void => {
     if (e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
@@ -257,6 +303,9 @@ export class ScannerService {
 
     const b = this.burst;
     if (!b || now - b.times[b.times.length - 1] > this.opts.resetGap) {
+      // A new burst: the last one is settled first (a scan without Enter, or
+      // typing whose held-back keys go in before this one).
+      if (b) this.finish('none');
       const target = editable(e.target);
       this.burst = {
         chars: [ch],
@@ -264,13 +313,26 @@ export class ScannerService {
         target,
         valueBefore: target?.value ?? '',
         selStart: target?.selectionStart ?? null,
+        held: [],
+        holding: false,
       };
     } else {
+      // A key at scanner speed into a field is held back: a scan then never
+      // types into the field, so the screen is not redrawn for every digit
+      // (that is what made long scanning sessions slow down and stall).
+      const fast = now - b.times[b.times.length - 1] <= this.opts.maxAvgGap;
+      if (b.target && (b.holding || fast) && e.key.length === 1) {
+        e.preventDefault();
+        b.held.push(e.key);
+        b.holding = true;
+      }
       b.chars.push(ch);
       b.times.push(now);
     }
+    this.lastHandledAt = performance.now();
+    this.idleWaits = 0;
     this.clearIdle();
-    this.idleTimer = setTimeout(() => this.finish('none'), this.opts.idleEnd);
+    this.idleTimer = setTimeout(this.onIdle, this.opts.idleEnd);
   };
 }
 
