@@ -6,7 +6,7 @@ import { createProduct, findByBarcode, addBarcode, nextInternalBarcode, unitPric
 import { completeSale, createReturn, refundAmount } from '../../src/db/sales';
 import { openShift, closeShift, computeShiftTotals } from '../../src/db/shifts';
 import { createCustomer, recordPayment, writeOffDebt, agingOf, customerStatement } from '../../src/db/customers';
-import { receiveStock, startCount, setCountLine, applyCount, averageCost } from '../../src/db/stock';
+import { receiveStock, startCount, setCountLine, applyCount, averageCost, setStock } from '../../src/db/stock';
 import { buildBackup, parseBackup, restoreEnvelope, BackupError } from '../../src/db/backup';
 import { verifyIntegrity } from '../../src/db/integrity';
 import type { CartLine, User } from '../../src/db/types';
@@ -297,5 +297,45 @@ describe('backup and integrity', () => {
     const report = await verifyIntegrity();
     expect(report.productsFixed).toBe(1);
     expect((await db.products.get(p.id))!.stockMilli).toBe(10000);
+  });
+});
+
+describe('setting stock from the product window', () => {
+  it('counts a product learned at the till and already sold', async () => {
+    // Learned at the till without a count, then 3 sold: stock went to -3.
+    const p = await createProduct(
+      { name: 'نانی سەمون', categoryId: null, price: 250, cost: 0, unit: 'pc', minStockMilli: 0, expiry: null, quick: true, icon: null, color: null, image: null, active: true },
+      [],
+      null,
+      actor,
+    );
+    expect(p.stockTracked).toBe(false);
+    const shift = await openShift(0, actor, schedule);
+    await completeSale({ lines: [line(p, 3)], discount: 0, cashReceived: 750, creditPart: 0, customerId: null, overLimitApproved: false, approvals: [], actor, shiftId: shift.id, schedule, allowNegativeStock: true });
+    expect((await db.products.get(p.id))!.stockMilli).toBe(-3000);
+
+    // The manager counts 40 on the shelf.
+    const saved = await setStock(p.id, 40000, actor);
+    expect(saved.stockTracked).toBe(true);
+    expect(saved.stockMilli).toBe(40000);
+    const moves = await db.stockMoves.where('productId').equals(p.id).toArray();
+    expect(moves.find((m) => m.type === 'adjust')?.deltaMilli).toBe(43000);
+    const log = await db.audit.where('action').equals('stock_set').toArray();
+    expect(log[0].summary).toContain('40');
+
+    // Sales take from the count, and the ledger still adds up.
+    await completeSale({ lines: [line(p, 2)], discount: 0, cashReceived: 500, creditPart: 0, customerId: null, overLimitApproved: false, approvals: [], actor, shiftId: shift.id, schedule, allowNegativeStock: true });
+    expect((await db.products.get(p.id))!.stockMilli).toBe(38000);
+    const report = await verifyIntegrity();
+    expect(report.productsFixed).toBe(0);
+  });
+
+  it('refuses a broken count and records no move when nothing changes', async () => {
+    const p = await product('چا', 3000, '4006381333931', 10);
+    await expect(setStock(p.id, -1000, actor)).rejects.toThrow();
+    await expect(setStock(p.id, 1500, actor)).rejects.toThrow(/تەواو/);
+    await setStock(p.id, 10000, actor);
+    const adjust = (await db.stockMoves.where('productId').equals(p.id).toArray()).filter((m) => m.type === 'adjust');
+    expect(adjust).toHaveLength(0);
   });
 });

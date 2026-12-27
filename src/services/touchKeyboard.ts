@@ -65,6 +65,8 @@ function fieldOf(target: EventTarget | null): TextField | null {
   if (!(target instanceof Element)) return null;
   const direct = target.closest('input, textarea');
   if (direct) return isTextField(direct) ? direct : null;
+  // A button inside a field's label (clear, show password) is not a tap on the field.
+  if (target.closest('button, select, a')) return null;
   const control = target.closest('label')?.control ?? null;
   return isTextField(control) ? control : null;
 }

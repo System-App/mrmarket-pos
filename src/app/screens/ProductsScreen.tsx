@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import {
+  Boxes,
   ClipboardList,
+  Pencil,
   Download,
   PackageCheck,
   PackagePlus,
@@ -17,7 +19,7 @@ import { formatNumber, formatQty, parseQtyToMilli } from '../../core/money';
 import { matchesQuery, normalizeForSearch } from '../../core/text';
 import { db } from '../../db/db';
 import type { Product, ReceiptLine, StockCount } from '../../db/types';
-import { applyCount, cancelCount, receiveStock, recordDamage, removeCountLine, setCountLine, startCount } from '../../db/stock';
+import { applyCount, cancelCount, receiveStock, recordDamage, removeCountLine, setCountLine, setStock, startCount } from '../../db/stock';
 import { scanner } from '../../services/scanner';
 import { sounds } from '../../services/sound';
 import { barcodeSvg, printHtml } from '../../services/print';
@@ -61,7 +63,7 @@ export function ProductsScreen() {
   );
 }
 
-type Filter = 'all' | 'low' | 'out' | 'nobarcode' | 'expiring' | 'inactive' | 'quick';
+type Filter = 'all' | 'uncounted' | 'low' | 'out' | 'nobarcode' | 'expiring' | 'inactive' | 'quick';
 
 export function stockClass(p: Product): string {
   if (!p.stockTracked) return '';
@@ -75,11 +77,12 @@ function ProductList() {
   const [cat, setCat] = useState<string>('');
   const [filter, setFilter] = useState<Filter>(() => {
     const f = queryParam('filter') as Filter | null;
-    return f && ['all', 'low', 'out', 'nobarcode', 'expiring', 'inactive', 'quick'].includes(f) ? f : 'all';
+    return f && ['all', 'uncounted', 'low', 'out', 'nobarcode', 'expiring', 'inactive', 'quick'].includes(f) ? f : 'all';
   });
   const [limit, setLimit] = useState(150);
   const [edit, setEdit] = useState<Product | 'new' | null>(null);
   const [damage, setDamage] = useState<Product | null>(null);
+  const [count, setCount] = useState<Product | null>(null);
   const version = catalogVersion.value;
   const today = businessDate.value;
   const warnDays = settings.value.stock.expiryWarnDays;
@@ -91,6 +94,7 @@ function ProductList() {
       .filter((p) => {
         if (filter === 'inactive' ? p.active : !p.active) return false;
         if (cat && p.categoryId !== cat) return false;
+        if (filter === 'uncounted' && p.stockTracked) return false;
         if (filter === 'low' && !(p.stockTracked && p.minStockMilli > 0 && p.stockMilli <= p.minStockMilli && p.stockMilli > 0)) return false;
         if (filter === 'out' && !(p.stockTracked && p.stockMilli <= 0)) return false;
         if (filter === 'nobarcode' && barcodesOf(p.id).length > 0) return false;
@@ -145,8 +149,11 @@ function ProductList() {
     downloadBytes(bytes, `MRMarket-products-${ymdOf(new Date())}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   }
 
+  // Products sold without a count yet (most often learned at the till in a hurry).
+  const uncounted = useMemo(() => allProducts().filter((p) => p.active && !p.stockTracked).length, [version]);
   const chips: { id: Filter; label: string }[] = [
     { id: 'all', label: 'هەموو' },
+    ...(uncounted > 0 || filter === 'uncounted' ? [{ id: 'uncounted' as const, label: `نەژمێردراو (${formatNumber(uncounted)})` }] : []),
     { id: 'low', label: 'کەم ماوە' },
     { id: 'out', label: 'تەواو بووە' },
     { id: 'expiring', label: 'نزیک لە بەسەرچوون' },
@@ -232,13 +239,18 @@ function ProductList() {
                       <Money value={p.price} />
                     </td>
                     {has('viewCost') && <td class="end">{p.cost ? <Money value={p.cost} /> : '—'}</td>}
-                    <td class="end">
-                      {p.stockTracked ? (
+                    <td class="end" onClick={(e) => has('receiveStock') && (e.stopPropagation(), setCount(p))}>
+                      {has('receiveStock') ? (
+                        <button class={`stock-btn ${p.stockTracked ? stockClass(p) : 'uncounted'}`} title="دانانی ژمارەی ئێستای کۆگا">
+                          {p.stockTracked ? <Qty milli={p.stockMilli} unit={p.unit} /> : 'نەژمێردراو'}
+                          <Pencil size={13} />
+                        </button>
+                      ) : p.stockTracked ? (
                         <span class={`badge ${stockClass(p)}`}>
                           <Qty milli={p.stockMilli} unit={p.unit} />
                         </span>
                       ) : (
-                        <span class="badge" title="کۆگای ئەم کاڵایە هێشتا تۆمار نەکراوە (وەرگرتن یان ژماردن)">نەژمێردراو</span>
+                        <span class="badge" title="کۆگای ئەم کاڵایە هێشتا تۆمار نەکراوە">نەژمێردراو</span>
                       )}
                     </td>
                     <td>
@@ -273,7 +285,91 @@ function ProductList() {
       </div>
       {edit && <ProductEditor product={edit === 'new' ? undefined : edit} onClose={() => setEdit(null)} />}
       {damage && <DamageDialog product={damage} onClose={() => setDamage(null)} />}
+      {count && <StockDialog product={count} onClose={() => setCount(null)} />}
     </>
+  );
+}
+
+/** Sets what is on the shelf now. On-screen keys, so the touch keyboard is not needed. */
+export function StockDialog({ product, onClose }: { product: Product; onClose: () => void }) {
+  const kg = product.unit === 'kg';
+  const unitWord = kg ? 'کیلۆ' : 'دانە';
+  const [qty, setQty] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    const m = parseQtyToMilli(qty);
+    if (m === null || m < 0) return toast('ژمارەکە بنووسە', 'error');
+    if (!kg && m % 1000 !== 0) return toast('ژمارەی دانە دەبێت ژمارەی تەواو بێت', 'error');
+    setBusy(true);
+    try {
+      // Like a stock count: someone other than the manager needs the manager's PIN.
+      if (!isManager.value) await requestApproval('stock_set', `دانانی کۆگای «${product.name}»`);
+      const saved = await setStock(product.id, m, actor());
+      await refreshProducts([product.id]);
+      sounds.success();
+      toast(`کۆگای «${saved.name}»: ${formatQty(m)} ${unitWord}`, 'success');
+      onClose();
+    } catch (e) {
+      if ((e as Error).message === 'cancelled') return;
+      sounds.error();
+      toast(errorMessage(e), 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Dialog
+      title={`کۆگای «${product.name}»`}
+      icon={<Boxes size={22} color="var(--blue)" />}
+      size="narrow"
+      onClose={onClose}
+      footer={
+        <>
+          <button class="btn soft" onClick={onClose}>
+            پاشگەزبوونەوە
+          </button>
+          <button class="btn primary grow" disabled={busy || !qty.trim()} onClick={() => void save()}>
+            پاشەکەوت <span class="kbd">Enter</span>
+          </button>
+        </>
+      }
+    >
+      <div class="col stock-dialog" style={{ gap: 12 }}>
+        <div class="row">
+          <ProductBadge product={product} size={44} />
+          <div class="grow">
+            <div style={{ fontWeight: 700 }}>{product.name}</div>
+            <div class="hint">
+              {product.stockTracked ? (
+                <>
+                  لە سیستەمدا: <bdi class="num">{formatQty(product.stockMilli)}</bdi> {unitWord}
+                </>
+              ) : (
+                <span class="warning-text">هێشتا نەژمێردراوە</span>
+              )}
+            </div>
+          </div>
+        </div>
+        <Field label={`چەند ${unitWord} ئێستا لە مارکێتدا هەیە؟`} hint="فرۆشتنەکانی دواتر خۆیان لێی کەم دەکەنەوە.">
+          <input
+            class="input lg num"
+            dir="ltr"
+            inputMode="decimal"
+            value={qty}
+            placeholder="0"
+            data-autofocus
+            onInput={(e) => setQty((e.target as HTMLInputElement).value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                void save();
+              }
+            }}
+          />
+        </Field>
+        <NumPad decimal={kg} extra="00" onKey={(k) => setQty((v) => applyPadKey(v, k, 7))} />
+      </div>
+    </Dialog>
   );
 }
 

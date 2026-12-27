@@ -29,6 +29,7 @@ export const AUDIT_LABELS: Record<string, string> = {
   stock_receive: 'وەرگرتنی کاڵا',
   stock_damage: 'تێکچوو / بەسەرچوو',
   stock_count: 'ژماردنی کۆگا',
+  stock_set: 'دانانی کۆگای کاڵا',
   stock_count_cancel: 'هەڵوەشاندنەوەی ژماردن',
   customer_create: 'کڕیاری نوێ',
   customer_freeze: 'ڕاگرتنی هەژماری کڕیار',
@@ -48,7 +49,7 @@ export const AUDIT_LABELS: Record<string, string> = {
 };
 
 /** Actions that matter for loss prevention. */
-export const CONTROL_ACTIONS = ['discount', 'price_override', 'open_price', 'line_removed', 'cart_cleared', 'return', 'approval', 'debt_writeoff', 'debt_limit', 'price_change', 'stock_damage', 'stock_count', 'pin_lockout'];
+export const CONTROL_ACTIONS = ['discount', 'price_override', 'open_price', 'line_removed', 'cart_cleared', 'return', 'approval', 'debt_writeoff', 'debt_limit', 'price_change', 'stock_damage', 'stock_count', 'stock_set', 'pin_lockout'];
 
 export function auditLabel(action: string): string {
   return AUDIT_LABELS[action] ?? action;

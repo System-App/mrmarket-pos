@@ -4,7 +4,6 @@ import {
   Banknote,
   Camera,
   HandCoins,
-  LayoutGrid,
   Minus,
   PackagePlus,
   PauseCircle,
@@ -27,9 +26,9 @@ import { holdCart as holdCartOp } from '../../db/held';
 import { openShift as openShiftOp } from '../../db/shifts';
 import { scanner } from '../../services/scanner';
 import { sounds } from '../../services/sound';
-import { actor, has, refreshShift, requirePermission } from '../session';
+import { actor, refreshShift, requirePermission } from '../session';
 import { currentUser, openShift, settings, toast, errorMessage, confirmAction } from '../state';
-import { categories, categoryOf, getProduct, lookupBarcode, quickProducts, searchProducts, catalogVersion } from '../catalog';
+import { categoryOf, getProduct, lookupBarcode, searchProducts, catalogVersion } from '../catalog';
 import {
   addToCart,
   cart,
@@ -45,11 +44,11 @@ import {
   removeLine,
   setLineQty,
 } from '../cart';
-import { ProductIcon } from '../icons';
-import { ProductBadge, categoryColor, categoryIcon } from '../components/ProductBadge';
+import { ProductBadge } from '../components/ProductBadge';
+import { QuickPanel } from './QuickPanel';
 
 const OPEN_PRICE_BADGE = { color: '#687290', categoryId: null, image: null, icon: null };
-import { dialogOpen, Empty, Money, MoneyInput, Num, Qty } from '../components/ui';
+import { dialogOpen, Money, MoneyInput, Num, Qty } from '../components/ui';
 import {
   DiscountDialog,
   HeldDialog,
@@ -123,7 +122,6 @@ function SaleView() {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Product[]>([]);
   const [activeResult, setActiveResult] = useState(0);
-  const [category, setCategory] = useState<string | null>(null);
   const [priceMode, setPriceMode] = useState(false);
   const [done, setDone] = useState<Sale | null>(null);
   const [flashKey, setFlashKey] = useState<string | null>(null);
@@ -380,8 +378,6 @@ function SaleView() {
     inputRef.current?.focus();
   }, []);
 
-  const quick = quickProducts(category);
-  const cats = categories.value.filter((c) => quickProducts(c.id).length > 0);
 
   return (
     <div class="sale">
@@ -568,37 +564,7 @@ function SaleView() {
             <HandCoins size={26} /> قەرز <span class="kbd">F8</span>
           </button>
         </div>
-        <div class="quick-area">
-          {cats.length > 1 && (
-            <div class="cat-tabs">
-              <button class={category === null ? 'active' : ''} onClick={() => setCategory(null)}>
-                هەموو
-              </button>
-              {cats.map((c) => (
-                <button key={c.id} class={category === c.id ? 'active' : ''} onClick={() => setCategory(c.id)}>
-                  {c.name}
-                </button>
-              ))}
-            </div>
-          )}
-          {quick.length === 0 ? (
-            <Empty icon={<LayoutGrid size={44} />} title="هیچ دوگمەیەکی خێرا نییە" text={has('editProduct') ? 'لە بەشی کاڵاکان، «دوگمەی خێرا» بۆ کاڵا بێ بارکۆدەکان هەڵبکە' : undefined} />
-          ) : (
-            <div class="quick-grid">
-              {quick.map((p) => (
-                <button key={p.id} class="quick-btn" style={{ '--c': p.color ?? categoryColor(p.categoryId) }} onClick={() => addProduct(p, null)}>
-                  <span class="qi">
-                    {p.image ? <img src={p.image} alt="" /> : <ProductIcon name={p.icon ?? categoryIcon(p.categoryId)} size={24} />}
-                  </span>
-                  <span class="qn">{p.name}</span>
-                  <span class="qp">
-                    <Money value={p.price} />
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        <QuickPanel onPick={(p) => addProduct(p, null)} cartEmpty={lines.length === 0} />
       </section>
 
       {camera && <CameraScanDialog onClose={() => setCamera(false)} />}

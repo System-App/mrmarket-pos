@@ -50,6 +50,43 @@ export function normalizeForSearch(input: string): string {
   return out.replace(/\s+/g, ' ').trim();
 }
 
+// Only different code points for the same letter (Arabic and Kurdish forms).
+const LIGHT: Record<string, string> = {
+  'ي': 'ی',
+  'ى': 'ی',
+  'ك': 'ک',
+  'ھ': 'ه',
+  'ة': 'ە',
+  'أ': 'ا',
+  'إ': 'ا',
+  'آ': 'ا',
+  'ٱ': 'ا',
+};
+
+/**
+ * A light fold that keeps every Kurdish letter apart (ڕ and ر, ێ and ی, ئ),
+ * for the letter keys of the quick product finder: the keys show real
+ * letters, the way the names are written.
+ */
+export function lightNormalize(input: string): string {
+  const s = toLatinDigits(input).replace(INVISIBLE, '').replace(DIACRITICS, '').toLowerCase();
+  let out = '';
+  for (const ch of s) out += LIGHT[ch] ?? ch;
+  return out.replace(/\s+/g, ' ').trim();
+}
+
+/** Sorani alphabet order, for showing letters the way people look for them. */
+export const KURDISH_ALPHABET = 'ئابپتجچحخدرڕزژسشعغفڤقکگلڵمنوۆهەیێ';
+
+export function letterOrder(ch: string): number {
+  const i = KURDISH_ALPHABET.indexOf(ch);
+  if (i >= 0) return i;
+  const code = ch.codePointAt(0) ?? 0;
+  if (ch >= 'a' && ch <= 'z') return 100 + code;
+  if (ch >= '0' && ch <= '9') return 300 + code;
+  return 1000 + code;
+}
+
 /** True when every word of the query appears in the folded haystack. */
 export function matchesQuery(haystackFolded: string, queryFolded: string): boolean {
   if (!queryFolded) return true;

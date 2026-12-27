@@ -1116,6 +1116,52 @@ button.chip:hover {
   background: var(--orange-soft);
   color: var(--orange-ink);
 }
+/* Stock in the products list: tap to set what is on the shelf now. */
+.stock-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: var(--surface-3);
+  color: var(--text-2);
+  cursor: pointer;
+}
+.stock-btn svg {
+  opacity: 0.55;
+}
+.stock-btn:hover svg {
+  opacity: 1;
+}
+.stock-btn.green {
+  background: var(--success-soft);
+  color: var(--success);
+}
+.stock-btn.red {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.stock-btn.yellow {
+  background: var(--warning-soft);
+  color: var(--warning-ink);
+}
+.stock-btn.uncounted {
+  background: var(--orange-soft);
+  color: var(--orange-ink);
+  border-color: color-mix(in srgb, var(--orange) 40%, transparent);
+}
+.stock-btn.uncounted svg {
+  opacity: 1;
+}
+.input.needs-count {
+  border-color: var(--orange);
+  background: var(--orange-soft);
+}
 .badge.box {
   background: var(--cardboard-soft);
   color: var(--cardboard-ink);
@@ -1906,6 +1952,200 @@ button.list-item:hover {
   background: var(--navy);
   border-color: var(--navy);
   color: #fff;
+}
+/* Finding a tile without a barcode: a search pill and letter keys. */
+.qf-bar {
+  display: flex;
+  gap: 8px;
+  flex: none;
+  margin-bottom: 8px;
+}
+.qf-search {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 14px;
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-3);
+  cursor: text;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.qf-search:focus-within,
+.qf-search.on {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px var(--blue-soft);
+  color: var(--blue);
+}
+.qf-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+}
+.qf-search input::placeholder {
+  font-weight: 500;
+  color: var(--text-3);
+}
+.qf-count {
+  flex: none;
+  min-width: 26px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-size: 12.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.qf-clear {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--text-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.qf-cat {
+  flex: none;
+  width: auto;
+  max-width: 40%;
+  height: 46px;
+  border-radius: 999px;
+  font-weight: 700;
+}
+.qf-letters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: none;
+  /* Two rows at most; more letters scroll. */
+  max-height: 90px;
+  overflow-y: auto;
+  padding: 1px 1px 4px;
+  margin-bottom: 8px;
+}
+.qf-key {
+  flex: none;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 2px 0 var(--lip);
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--navy);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.06s var(--ease), box-shadow 0.06s var(--ease), background 0.15s;
+}
+.qf-key:hover {
+  border-color: var(--border-strong);
+}
+.qf-key:active {
+  transform: translateY(2px);
+  box-shadow: 0 0 0 var(--lip);
+  background: var(--blue-soft);
+}
+.qf-key.back {
+  background: var(--surface-3);
+  color: var(--text-2);
+}
+[data-theme='dark'] .qf-key {
+  color: var(--text);
+}
+.qf-search input:focus-visible {
+  box-shadow: none;
+}
+/* With the search on, the tiles get a little smaller so more fit. */
+.quick-area.finding .quick-grid {
+  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  grid-auto-rows: 108px;
+  gap: 8px;
+}
+.quick-area.finding .quick-btn {
+  gap: 4px;
+  padding: 8px 6px 7px;
+}
+.quick-area.finding .quick-btn > * {
+  flex: none;
+}
+.quick-area.finding .quick-btn .qn {
+  font-size: 13px;
+  line-height: 1.25;
+  max-width: 100%;
+}
+.quick-area.finding .quick-btn .qi {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+}
+.quick-area.finding .quick-btn .qi img {
+  border-radius: 12px;
+}
+@media (max-height: 820px) {
+  .qf-key {
+    min-width: 37px;
+    height: 37px;
+    font-size: 18px;
+  }
+  .qf-letters {
+    gap: 5px;
+    max-height: 84px;
+  }
+  .qf-search,
+  .qf-cat {
+    height: 42px;
+  }
+  .quick-area.finding .quick-grid {
+    grid-auto-rows: 90px;
+  }
+  .quick-area.finding .quick-btn .qi {
+    width: 30px;
+    height: 30px;
+    border-radius: 10px;
+  }
+  /* One line of name on short screens; the letters narrow the list anyway. */
+  .quick-area.finding .quick-btn .qn {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    line-height: 1.5;
+    max-height: none;
+  }
+}
+.qf-none {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--text-3);
+  font-weight: 700;
+  text-align: center;
 }
 .quick-grid {
   flex: 1;

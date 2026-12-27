@@ -153,3 +153,35 @@ export async function cancelCount(countId: string, actor: Actor): Promise<void> 
     await audit(actor, 'stock_count_cancel', 'ژماردنی کۆگا هەڵوەشێنرایەوە', { countId });
   });
 }
+
+/**
+ * Sets a product's stock to what is on the shelf now, from the product window
+ * (for products added in a hurry at the till, or a quick correction). The
+ * difference is recorded as an adjustment, so the stock history and the
+ * integrity check stay right, and the product counts as counted from now on.
+ */
+export async function setStock(productId: string, countedMilli: number, actor: Actor): Promise<Product> {
+  if (!Number.isSafeInteger(countedMilli) || countedMilli < 0) fail('qty', 'بڕ هەڵەیە');
+  const now = Date.now();
+  let saved!: Product;
+  await db.transaction('rw', [db.products, db.stockMoves, db.audit, db.outbox], async () => {
+    const p = await db.products.get(productId);
+    if (!p) fail('missing', 'کاڵا نەدۆزرایەوە');
+    if (p.unit === 'pc' && countedMilli % 1000 !== 0) fail('qty', 'ژمارەی دانە دەبێت ژمارەی تەواو بێت');
+    const delta = countedMilli - p.stockMilli;
+    saved = { ...p, stockMilli: countedMilli, stockTracked: true, updatedAt: now };
+    await put(db.products, saved);
+    if (delta !== 0) {
+      await put(db.stockMoves, { id: newId(), productId: p.id, deltaMilli: delta, type: 'adjust', refId: null, at: now, userId: actor.id, unitCost: p.cost || null });
+    }
+    const unit = p.unit === 'kg' ? 'کیلۆ' : 'دانە';
+    const before = p.stockTracked ? `${p.stockMilli / 1000} ${unit}` : 'نەژمێردراو';
+    await audit(actor, 'stock_set', `کۆگای «${p.name}» کرا بە ${countedMilli / 1000} ${unit} (پێشتر: ${before})`, {
+      productId: p.id,
+      beforeMilli: p.stockMilli,
+      beforeTracked: p.stockTracked,
+      afterMilli: countedMilli,
+    });
+  });
+  return saved;
+}

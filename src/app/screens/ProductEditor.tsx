@@ -3,11 +3,12 @@ import { Barcode as BarcodeIcon, ImagePlus, PackagePlus, Plus, ScanBarcode, Tras
 import { checkBarcode } from '../../core/barcode';
 import { formatQty, parseQtyToMilli } from '../../core/money';
 import { addBarcode, createProduct, nextInternalBarcode, removeBarcode, updateProduct, type BarcodeInput } from '../../db/products';
+import { setStock } from '../../db/stock';
 import type { Barcode, Product, Unit } from '../../db/types';
 import { scanner } from '../../services/scanner';
 import { sounds } from '../../services/sound';
-import { actor, has } from '../session';
-import { toast, errorMessage, confirmAction } from '../state';
+import { actor, has, requestApproval } from '../session';
+import { toast, errorMessage, confirmAction, isManager } from '../state';
 import { barcodesOf, categories, refreshProducts, lookupBarcode } from '../catalog';
 import { PALETTE, PRODUCT_ICONS, ProductIcon } from '../icons';
 import { Dialog, Field, MoneyInput, Segmented, Spinner, Switch } from '../components/ui';
@@ -84,6 +85,9 @@ export function ProductEditor({
   const [showLook, setShowLook] = useState(!initialBarcode && !editing);
   const canPrice = !editing || has('editProduct');
   const canCost = has('viewCost');
+  // Setting the count of an existing product is a stock action.
+  const canStock = !editing || has('receiveStock');
+  const unitWord = draft.unit === 'kg' ? 'کیلۆ' : 'دانە';
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }));
 
@@ -155,12 +159,22 @@ export function ProductEditor({
     };
     setBusy(true);
     try {
-      const saved = editing ? await updateProduct(product!.id, { ...input, cost: canCost ? input.cost : product!.cost, price: canPrice ? input.price : product!.price }, actor()) : await createProduct(input, codes, initialStock, actor());
+      // Setting the count of an existing product works like a stock count:
+      // someone other than the manager needs the manager's PIN, before anything is saved.
+      if (editing && canStock && initialStock !== null && !isManager.value) await requestApproval('stock_set', `دانانی کۆگای «${product!.name}»`);
+      let saved = editing ? await updateProduct(product!.id, { ...input, cost: canCost ? input.cost : product!.cost, price: canPrice ? input.price : product!.price }, actor()) : await createProduct(input, codes, initialStock, actor());
+      // An existing product: the count typed in is what is on the shelf now.
+      const counted = editing && canStock && initialStock !== null;
+      if (counted) saved = await setStock(saved.id, initialStock, actor());
       await refreshProducts([saved.id]);
-      toast(editing ? 'گۆڕانکارییەکان پاشەکەوت کران' : `«${saved.name}» زیاد کرا`, 'success');
+      toast(
+        counted ? `پاشەکەوت کرا. کۆگای «${saved.name}»: ${formatQty(initialStock)} ${unitWord}` : editing ? 'گۆڕانکارییەکان پاشەکەوت کران' : `«${saved.name}» زیاد کرا`,
+        'success',
+      );
       await onSaved?.(saved);
       onClose();
     } catch (e) {
+      if ((e as Error).message === 'cancelled') return;
       sounds.error();
       toast(errorMessage(e), 'error', 5000);
     } finally {
@@ -237,9 +251,34 @@ export function ProductEditor({
               )}
             </div>
             <div class="grid-3">
-              {!editing && (
+              {!editing ? (
                 <Field label={draft.unit === 'kg' ? 'کۆگا (کیلۆ)' : 'کۆگا (دانە)'} hint="ئارەزوومەندانە">
                   <input class="input num" dir="ltr" inputMode="decimal" value={draft.stock} onInput={(e) => set('stock', (e.target as HTMLInputElement).value)} />
+                </Field>
+              ) : (
+                <Field
+                  label={`${unitWord}ی ئێستا لە مارکێت`}
+                  hint={
+                    !canStock ? (
+                      'تەنها بەڕێوەبەر یان کەسێک کە ڕێگەی ژماردنی کۆگای هەیە دەیگۆڕێت'
+                    ) : product!.stockTracked ? (
+                      <>
+                        ئێستا <bdi class="num">{formatQty(product!.stockMilli)}</bdi> {unitWord}. بەتاڵ = نایگۆڕێت
+                      </>
+                    ) : (
+                      <span class="warning-text">هێشتا نەژمێردراوە. ژمارەی ئێستای ڕەفەکە بنووسە</span>
+                    )
+                  }
+                >
+                  <input
+                    class={`input num${canStock && !product!.stockTracked ? ' needs-count' : ''}`}
+                    dir="ltr"
+                    inputMode="decimal"
+                    disabled={!canStock}
+                    value={draft.stock}
+                    placeholder={product!.stockTracked ? formatQty(product!.stockMilli) : 'نەژمێردراو'}
+                    onInput={(e) => set('stock', (e.target as HTMLInputElement).value)}
+                  />
                 </Field>
               )}
               <Field label="کەمترین ئاست" hint="ئاگادارکردنەوە کە کەم بوو">
