@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { matchesQuery, normalizeForSearch, toLatinDigits } from '../../src/core/text';
 import { formatIQD, formatQty, lineTotal, parseAmount, parseQtyToMilli, quickCashOptions, roundToStep } from '../../src/core/money';
-import { checkBarcode, gs1CheckDigit, isInternalBarcode, makeInternalBarcode, parseCustomerCard, customerCardPayload } from '../../src/core/barcode';
+import { barcodeVariants, checkBarcode, gs1CheckDigit, isInternalBarcode, makeInternalBarcode, parseCustomerCard, customerCardPayload } from '../../src/core/barcode';
 import { businessDateOf, closingTimeOf, dayBoundaryMinutes, hoursFor, validateSchedule, type WorkSchedule } from '../../src/core/businessDay';
 import { formatDate, formatTime12 } from '../../src/core/dates';
 import { generateRecoveryKey, hashSecret, isValidPin, isWeakPin, normalizeRecoveryKey, verifySecret } from '../../src/core/crypto';
@@ -58,12 +58,21 @@ describe('money', () => {
 describe('barcode', () => {
   it('validates EAN-13 check digits', () => {
     expect(checkBarcode('4006381333931')).toMatchObject({ ok: true, kind: 'EAN-13' });
-    expect(checkBarcode('4006381333932')).toMatchObject({ ok: false, reason: 'checksum' });
+    // A check digit that does not fit is noted, not refused: it is what is printed.
+    expect(checkBarcode('4006381333931')).toMatchObject({ checksumOk: true });
+    expect(checkBarcode('4006381333932')).toMatchObject({ ok: true, kind: 'EAN-13', checksumOk: false });
     expect(checkBarcode('٤٠٠٦٣٨١٣٣٣٩٣١')).toMatchObject({ ok: true, code: '4006381333931' });
     expect(checkBarcode('96385074')).toMatchObject({ ok: true, kind: 'EAN-8' });
     expect(checkBarcode('036000291452')).toMatchObject({ ok: true, kind: 'UPC-A' });
     expect(checkBarcode('ABC-123')).toMatchObject({ ok: true, kind: 'TEXT' });
     expect(checkBarcode('  ')).toMatchObject({ ok: false, reason: 'empty' });
+  });
+  it('lists the forms other scanners send for the same code', () => {
+    expect(barcodeVariants('036000291452')).toEqual(['036000291452', '0036000291452']);
+    expect(barcodeVariants('0036000291452')).toEqual(['0036000291452', '036000291452']);
+    expect(barcodeVariants(']E04006381333931')).toEqual([']E04006381333931', ']E04006381333931'.toUpperCase(), '4006381333931'].filter((x, i, a) => a.indexOf(x) === i));
+    expect(barcodeVariants('abc-1')).toEqual(['abc-1', 'ABC-1']);
+    expect(barcodeVariants(' ٤٠٠٦ ')).toEqual(['4006']);
   });
   it('makes valid internal barcodes in the in-store range', () => {
     const code = makeInternalBarcode(1);

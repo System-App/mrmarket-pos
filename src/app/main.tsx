@@ -2,12 +2,14 @@ import '../styles/app.css';
 import { render } from 'preact';
 import { effect } from '@preact/signals';
 import { App, DuplicateWindow } from './App';
-import { initialized, installPrompt, loadSettings, now, online, clockWarning, settings, toast, type InstallPromptEvent } from './state';
+import { initialized, installPrompt, loadSettings, now, online, clockWarning, settings, toast, updateSettings, type InstallPromptEvent } from './state';
 import { isInitialized } from '../db/users';
-import { optionsForSpeed, scanner } from '../services/scanner';
+import { optionsForSpeed, scanner, speedForMeasured } from '../services/scanner';
 import { installTouchKeyboardPolicy } from '../services/touchKeyboard';
 import { justUpdated, startUpdateWatch } from '../services/updates';
 import { db } from '../db/db';
+import { lookupBarcode } from './catalog';
+import { parseCustomerCard } from '../core/barcode';
 import { formatDateTime } from '../core/dates';
 import { installStylePx } from './stylePx';
 
@@ -54,6 +56,18 @@ async function boot(): Promise<void> {
   await loadSettings();
   // The scanner speed follows the settings, also when changed on the scanner test screen.
   effect(() => scanner.configure(optionsForSpeed(settings.value.scanner)));
+  // What counts as a code already in the system, so a slow scanner's scan of it
+  // is still taken; and the speed setting follows a slower scanner by itself.
+  scanner.isKnownCode = (code) => lookupBarcode(code) !== null || parseCustomerCard(code) !== null;
+  scanner.onSlowScanner = (avg, max) => {
+    const learned = speedForMeasured(avg, max);
+    const now = settings.value.scanner;
+    if (!learned || (learned.maxAvgGap <= now.maxAvgGap && learned.resetGap <= now.resetGap)) return;
+    void updateSettings((x) => ({
+      ...x,
+      scanner: { maxAvgGap: Math.max(learned.maxAvgGap, now.maxAvgGap), resetGap: Math.max(learned.resetGap, now.resetGap) },
+    })).catch(() => undefined);
+  };
   scanner.attach();
   // The touch keyboard comes up only when a person taps a text field.
   installTouchKeyboardPolicy();

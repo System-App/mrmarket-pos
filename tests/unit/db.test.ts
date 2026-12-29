@@ -73,10 +73,15 @@ describe('setup and users', () => {
 });
 
 describe('products', () => {
-  it('rejects duplicate and misread barcodes', async () => {
+  it('rejects duplicate barcodes, accepts an odd check digit, finds UPC as EAN', async () => {
     await product('چا', 3000, '4006381333931');
     await expect(product('قاوە', 5000, '4006381333931')).rejects.toThrow(/پێشتر/);
-    await expect(product('قاوە', 5000, '4006381333932')).rejects.toThrow(/ژمارەی پشکنین/);
+    // Printed with a check digit that does not fit: still the product's code.
+    const odd = await product('قاوە', 5000, '4006381333932');
+    expect((await findByBarcode('4006381333932'))?.product.id).toBe(odd.id);
+    // Registered as UPC-A, scanned as EAN-13 (and the other way round).
+    const upc = await product('ئاوی بچووک', 250, '036000291452');
+    expect((await findByBarcode('0036000291452'))?.product.id).toBe(upc.id);
   });
   it('supports pack barcodes and internal barcodes', async () => {
     const water = await product('ئاو', 250, '96385074', 120);

@@ -20,22 +20,62 @@ export function hasValidGs1CheckDigit(code: string): boolean {
   return gs1CheckDigit(code.slice(0, -1)) === Number(code[code.length - 1]);
 }
 
-export type BarcodeCheck = { ok: true; code: string; kind: string } | { ok: false; reason: 'empty' | 'checksum' | 'chars' };
+export type BarcodeCheck =
+  | {
+      ok: true;
+      code: string;
+      kind: string;
+      /** False when a retail-length number has a check digit that does not fit. */
+      checksumOk: boolean;
+    }
+  | { ok: false; reason: 'empty' | 'chars' };
 
 /**
- * Validates a scanned or typed code. Numeric retail codes (EAN-8, UPC-A,
- * EAN-13, GTIN-14) must pass their check digit, which catches misreads.
- * Other codes (Code 128, QR, internal codes) are accepted as printable text.
+ * Cleans a scanned or typed code and says what it is. Every printable code is
+ * accepted, also a retail number whose check digit does not fit: scanners
+ * check the digit themselves before sending, so such a code is what is printed
+ * on the product (some local and imported goods carry them), and refusing it
+ * meant the product could never be sold by scanning.
  */
 export function checkBarcode(raw: string): BarcodeCheck {
   const code = cleanBarcode(raw);
   if (!code) return { ok: false, reason: 'empty' };
   if (/^\d+$/.test(code) && [8, 12, 13, 14].includes(code.length)) {
     const kind = { 8: 'EAN-8', 12: 'UPC-A', 13: 'EAN-13', 14: 'GTIN-14' }[code.length]!;
-    return hasValidGs1CheckDigit(code) ? { ok: true, code, kind } : { ok: false, reason: 'checksum' };
+    return { ok: true, code, kind, checksumOk: hasValidGs1CheckDigit(code) };
   }
   if (!/^[\x20-\x7E]+$/.test(code)) return { ok: false, reason: 'chars' };
-  return { ok: true, code, kind: /^\d+$/.test(code) ? 'NUMERIC' : 'TEXT' };
+  return { ok: true, code, kind: /^\d+$/.test(code) ? 'NUMERIC' : 'TEXT', checksumOk: true };
+}
+
+/**
+ * The same code in the forms different scanners send it, to find a product
+ * whichever was used to register it: as cleaned and in upper case, without a
+ * symbology prefix ("]E0", "]C1"), and a UPC-A with or without the leading 0
+ * that makes it an EAN-13 (GTIN-14 likewise).
+ */
+export function barcodeVariants(raw: string): string[] {
+  const out: string[] = [];
+  const add = (x: string) => {
+    if (x && !out.includes(x)) out.push(x);
+  };
+  let c = cleanBarcode(raw);
+  add(c);
+  add(c.toUpperCase());
+  if (/^\][A-Za-z][0-9A-Za-z]./.test(c)) {
+    c = c.slice(3);
+    add(c);
+    add(c.toUpperCase());
+  }
+  if (/^\d+$/.test(c)) {
+    if (c.length === 12) add('0' + c);
+    if (c.length === 13 && c[0] === '0') add(c.slice(1));
+    if (c.length === 14 && c[0] === '0') {
+      add(c.slice(1));
+      if (c[1] === '0') add(c.slice(2));
+    }
+  }
+  return out;
 }
 
 /**

@@ -1116,6 +1116,34 @@ button.chip:hover {
   background: var(--orange-soft);
   color: var(--orange-ink);
 }
+/* Shown over the scan field while the window does not have the focus. */
+.focus-hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--warning-soft);
+  color: var(--warning-ink);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  animation: focus-hint-pulse 1.6s ease-in-out infinite;
+}
+@keyframes focus-hint-pulse {
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--warning) 25%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .focus-hint {
+    animation: none;
+  }
+}
 /* Stock in the products list: tap to set what is on the shelf now. */
 .stock-btn {
   display: inline-flex;

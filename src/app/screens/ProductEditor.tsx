@@ -95,7 +95,7 @@ export function ProductEditor({
     const check = checkBarcode(raw);
     if (!check.ok) {
       sounds.error();
-      toast(check.reason === 'checksum' ? 'بارکۆدەکە هەڵە خوێندرایەوە' : 'بارکۆد هەڵەیە', 'error');
+      toast('بارکۆد هەڵەیە', 'error');
       return;
     }
     const taken = lookupBarcode(check.code);

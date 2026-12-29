@@ -245,7 +245,15 @@ function ScannerTest() {
                 return (
                   <tr key={i}>
                     <td class="scan-log">{s.code}</td>
-                    <td>{c.ok ? <span class="badge green">{c.kind}</span> : <span class="badge red">{c.reason === 'checksum' ? 'ژمارەی پشکنین هەڵەیە' : 'نەناسراو'}</span>}</td>
+                    <td>
+                      {!c.ok ? (
+                        <span class="badge red">نەناسراو</span>
+                      ) : c.checksumOk ? (
+                        <span class="badge green">{c.kind}</span>
+                      ) : (
+                        <span class="badge yellow" title="ژمارەی پشکنینی ئەم بارکۆدە ناگونجێت، بەڵام وەردەگیرێت">{c.kind} ✱</span>
+                      )}
+                    </td>
                     <td>
                       <Num>{s.avgGap ? `${s.avgGap} ms` : '—'}</Num>
                     </td>

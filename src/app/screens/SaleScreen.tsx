@@ -129,6 +129,8 @@ function SaleView() {
   const [camera, setCamera] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<DialogState>(null);
+  /** The text the search results on screen were found for. */
+  const resultsFor = useRef('');
   dialogRef.current = dialog;
   const doneTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -187,7 +189,7 @@ function SaleView() {
     }
   }
 
-  function handleCode(code: string) {
+  function handleCode(code: string, priceCheck = priceMode) {
     if (done) dismissDone();
     if (parseCustomerCard(code)) {
       toast('ئەمە کارتی کڕیارە. لە کاتی پارەداندا سکانی بکە', 'info');
@@ -200,7 +202,7 @@ function SaleView() {
       navigate(`/history?sale=${receipt[1]}`);
       return;
     }
-    if (priceMode) {
+    if (priceCheck) {
       setPriceMode(false);
       setDialog({ kind: 'price', product: hit?.product ?? null, code });
       if (hit) sounds.beep();
@@ -211,23 +213,55 @@ function SaleView() {
       addProduct(hit.product, hit.barcode);
       return;
     }
-    sounds.error();
+    // Not in the system yet: whatever was scanned, offer to add it.
     const check = checkBarcode(code);
-    if (!check.ok && check.reason === 'checksum') {
-      toast('بارکۆدەکە هەڵە خوێندرایەوە، دووبارە سکانی بکە', 'error');
+    if (!check.ok) {
+      sounds.error();
+      toast('ئەم بارکۆدە نەخوێندرایەوە، دووبارە سکانی بکە', 'error');
       return;
     }
-    setDialog({ kind: 'unknown', code: check.ok ? check.code : code });
+    sounds.error();
+    setDialog({ kind: 'unknown', code: check.code });
   }
 
-  // Scanner: the sale screen takes scans only when no dialog is open.
+  // Scanner: every scan is taken. A window that only shows something (an
+  // unknown barcode, a price, a cart line, held carts) gives way to the next
+  // scan; one with something half done says so out loud instead of staying
+  // silent.
   useEffect(() => {
     return scanner.push((code) => {
-      if (dialogRef.current) return false;
+      const open = dialogRef.current;
+      if (open) {
+        if (open.kind === 'unknown' || open.kind === 'price' || open.kind === 'line' || open.kind === 'held') {
+          dialogRef.current = null;
+          setDialog(null);
+          handleCode(code, open.kind === 'price');
+          return true;
+        }
+        sounds.error();
+        toast('سەرەتا ئەم پەنجەرەیە تەواو بکە یان دایبخە، پاشان سکان بکە', 'warning', 3500);
+        return true;
+      }
       handleCode(code);
       return true;
     });
   });
+
+  // Keys reach the system only while its window has the focus: say so on screen
+  // when it does not (after startup, or after another window was used).
+  const [windowFocused, setWindowFocused] = useState(() => document.hasFocus());
+  useEffect(() => {
+    const on = () => setWindowFocused(true);
+    const off = () => setWindowFocused(false);
+    window.addEventListener('focus', on);
+    window.addEventListener('blur', off);
+    const poll = setInterval(() => setWindowFocused(document.hasFocus()), 2000);
+    return () => {
+      window.removeEventListener('focus', on);
+      window.removeEventListener('blur', off);
+      clearInterval(poll);
+    };
+  }, []);
 
   // Search as you type, a moment after the last key (a slow laptop then
   // searches once per word, not once per letter).
@@ -238,6 +272,7 @@ function SaleView() {
       return;
     }
     const t = setTimeout(() => {
+      resultsFor.current = toLatinDigits(q);
       setResults(searchProducts(q, 8));
       setActiveResult(0);
     }, 90);
@@ -294,8 +329,13 @@ function SaleView() {
     inputRef.current?.focus();
   }
 
-  function submitInput() {
-    const raw = toLatinDigits(query.trim());
+  /**
+   * Enter in the scan field. Reads the field itself, not the last drawn state,
+   * so a code typed in just before Enter (by hand, or by a scanner too slow to
+   * be recognised as one) is never lost.
+   */
+  function submitInput(fieldValue = query) {
+    const raw = toLatinDigits(fieldValue.trim());
     if (!raw) {
       openPay(false);
       return;
@@ -310,13 +350,23 @@ function SaleView() {
       setQuery('');
       return;
     }
-    if (results.length > 0) {
-      const p = results[activeResult] ?? results[0];
-      addProduct(p, null);
+    // A barcode: straight to the barcode lookup (sell it, or offer to add it).
+    // (A whole retail number is always looked up exactly, never as part of
+    // another product's barcode.)
+    const retail = /^\d+$/.test(raw) && [8, 12, 13, 14].includes(raw.length);
+    if (lookupBarcode(raw) || parseCustomerCard(raw) || /^S\d{1,9}$/i.test(raw) || retail || (/^\d{6,}$/.test(raw) && searchProducts(raw, 2).length === 0)) {
+      handleCode(raw);
       setQuery('');
       return;
     }
-    // Typed a barcode by hand.
+    // A name (or part of a barcode): the highlighted result, searched now if the
+    // list on screen is not for exactly this text yet.
+    const list = resultsFor.current === raw ? results : searchProducts(raw, 8);
+    if (list.length > 0) {
+      addProduct(list[resultsFor.current === raw ? activeResult : 0] ?? list[0], null);
+      setQuery('');
+      return;
+    }
     handleCode(raw);
     setQuery('');
   }
@@ -402,6 +452,11 @@ function SaleView() {
     <div class="sale">
       <section class="sale-cart" aria-label="سەبەتە">
         <div class="sale-input">
+          {!windowFocused && (
+            <button type="button" class="focus-hint" onClick={() => inputRef.current?.focus()}>
+              <ScanBarcode size={18} /> سکانەر ناگاتە سیستەمەکە: یەکجار پەنجە لێرە بدە
+            </button>
+          )}
           <div class="scan-box">
             {priceMode ? <Tag size={22} color="var(--orange)" /> : <ScanBarcode size={22} />}
             <input
@@ -413,7 +468,7 @@ function SaleView() {
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
-                  submitInput();
+                  submitInput((e.currentTarget as HTMLInputElement).value);
                 } else if (e.key === 'ArrowDown' && results.length) {
                   e.preventDefault();
                   setActiveResult((i) => Math.min(i + 1, results.length - 1));

@@ -1,5 +1,5 @@
 import { formatIQD as iqd } from '../core/money';
-import { checkBarcode, isInternalBarcode, makeInternalBarcode } from '../core/barcode';
+import { barcodeVariants, checkBarcode, isInternalBarcode, makeInternalBarcode } from '../core/barcode';
 import { cleanText, normalizeForSearch } from '../core/text';
 import { db, newId, nextNumber } from './db';
 import { assertInt, audit, fail, put, remove, type Actor } from './common';
@@ -37,9 +37,7 @@ function validateProduct(input: ProductInput): void {
 
 async function validateBarcode(b: BarcodeInput, ignoreProductId?: string): Promise<Barcode> {
   const check = checkBarcode(b.code);
-  if (!check.ok) {
-    fail('barcode', check.reason === 'checksum' ? `بارکۆدی ${b.code} هەڵە خوێندراوەتەوە (ژمارەی پشکنین ناگونجێت)` : 'بارکۆد هەڵەیە');
-  }
+  if (!check.ok) fail('barcode', 'بارکۆد هەڵەیە');
   if (!Number.isSafeInteger(b.packSize) || b.packSize < 1 || b.packSize > 10000) fail('pack', 'ژمارەی دانەی پاکەت هەڵەیە');
   if (b.packPrice !== null) assertInt(b.packPrice, 'نرخی پاکەت');
   const existing = await db.barcodes.get(check.code);
@@ -208,13 +206,12 @@ export interface ScanResult {
 }
 
 export async function findByBarcode(code: string): Promise<ScanResult | null> {
-  const check = checkBarcode(code);
-  if (!check.ok) return null;
-  const barcode = await db.barcodes.get(check.code);
-  if (!barcode) return null;
-  const product = await db.products.get(barcode.productId);
-  if (!product) return null;
-  return { product, barcode };
+  for (const v of barcodeVariants(code)) {
+    const barcode = await db.barcodes.get(v);
+    const product = barcode ? await db.products.get(barcode.productId) : undefined;
+    if (barcode && product) return { product, barcode };
+  }
+  return null;
 }
 
 /** Price of one scanned unit (a piece, a kg, or a whole pack). */

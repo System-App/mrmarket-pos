@@ -4,7 +4,7 @@
 // types far slower. Characters are read from the physical key (event.code),
 // so the result is the same whatever language the Windows keyboard is set to.
 
-import { cleanBarcode } from '../core/barcode';
+import { cleanBarcode, hasValidGs1CheckDigit } from '../core/barcode';
 import { toLatinDigits } from '../core/text';
 
 export type ScanHandler = (code: string) => boolean | void;
@@ -123,8 +123,28 @@ interface Burst {
    * after all if the burst turns out to be a person typing.
    */
   held: string[];
-  /** Once a key is held, the rest of the burst is held too, so nothing changes order. */
-  holding: boolean;
+}
+
+/** How long after its last character a scanner's Enter (or Tab) may still come. */
+const SUFFIX_WAIT_MS = 1000;
+/**
+ * After a scan, an Enter this soon with no key in between is the scanner's own,
+ * and is swallowed so it can never open the payment window or press a button:
+ * a suffix sent late, after the scan already ended on its own (up to 400 ms),
+ * or the second half of CR+LF right after the first (120 ms, short, so a
+ * cashier's own Enter after a scan still works).
+ */
+const LATE_SUFFIX_MS = 400;
+const SECOND_SUFFIX_MS = 120;
+
+function maxGapOf(b: Burst): number {
+  let m = 0;
+  for (let i = 1; i < b.times.length; i++) m = Math.max(m, b.times[i] - b.times[i - 1]);
+  return m;
+}
+
+function isRetailWithCheckDigit(code: string): boolean {
+  return /^\d+$/.test(code) && [8, 12, 13, 14].includes(code.length) && hasValidGs1CheckDigit(code);
 }
 
 /** Puts held-back characters into a field at the caret, as if typed. */
@@ -160,6 +180,12 @@ export class ScannerService {
   /** Last scans, newest first, for the scanner test screen. */
   public history: { code: string; at: number; avgGap: number; suffix: string }[] = [];
   public onAnyScan: ((info: { code: string; avgGap: number; suffix: string }) => void) | null = null;
+  /** Set by the app: true for a code already in the system (a product or customer card). */
+  public isKnownCode: ((code: string) => boolean) | null = null;
+  /** Called when a scanner slower than the setting was recognised, so the setting can follow it. */
+  public onSlowScanner: ((avgGap: number, maxGap: number) => void) | null = null;
+  /** Until when an Enter is still the last scan's own (see LATE_SUFFIX_MS). */
+  private suffixUntil: number | null = null;
 
   constructor(opts: Partial<ScannerOptions> = {}) {
     this.opts = { ...DEFAULT_SCANNER_OPTIONS, ...opts };
@@ -223,7 +249,7 @@ export class ScannerService {
       // characters were then appended to that field: take them off its end.
       const active = editable(typeof document === 'undefined' ? null : document.activeElement);
       if (!active || !active.isConnected) return;
-      const n = b.chars.length - b.held.length;
+      const n = b.chars.length;
       if (active.value.length >= n) {
         const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(active), 'value')?.set;
         setter?.call(active, active.value.slice(0, active.value.length - n));
@@ -256,14 +282,34 @@ export class ScannerService {
     const code = b.chars.join('');
     const gap = this.avgGap(b);
     const minLen = suffix === 'none' ? this.opts.minLengthNoSuffix : this.opts.minLength;
-    if (code.length < minLen || gap > this.opts.maxAvgGap) {
-      // A person typing fast: the held-back keys go into the field after all.
-      if (b.held.length && b.target?.isConnected) typeInto(b.target, b.held.join(''));
+    let ok = code.length >= minLen && gap <= this.opts.maxAvgGap;
+    // A scanner slower than the setting still counts when what it sent can only
+    // be a scan: it ended with Enter, came faster than any person types, and is
+    // a code (known to the system, a retail number whose check digit fits, or 8+
+    // characters with no field to type into). The setting then follows it.
+    const slow = !ok && suffix !== 'none' && gap <= SLOWEST_SCANNER_GAP && this.slowScanFits(b, code);
+    ok ||= slow;
+    if (!ok) {
+      // A person typing: the held-back keys go into the field after all.
+      this.flush(b);
       return false;
     }
     this.restoreTarget(b);
     this.emit(code, Math.round(gap * 10) / 10, suffix);
+    if (slow) this.onSlowScanner?.(gap, maxGapOf(b));
     return true;
+  }
+
+  private slowScanFits(b: Burst, code: string): boolean {
+    if (code.length >= 6 && this.isKnownCode?.(code)) return true;
+    if (code.length < 8) return false;
+    return b.target === null || isRetailWithCheckDigit(code);
+  }
+
+  /** Types the held-back keys into their field, in order. */
+  private flush(b: Burst): void {
+    if (b.held.length && b.target?.isConnected) typeInto(b.target, b.held.join(''));
+    b.held = [];
   }
 
   /**
@@ -279,33 +325,55 @@ export class ScannerService {
       this.idleTimer = setTimeout(this.onIdle, 15);
       return;
     }
-    this.finish('none');
+    const last = this.burst?.times[this.burst.times.length - 1] ?? null;
+    if (this.finish('none') && last !== null) this.suffixUntil = last + LATE_SUFFIX_MS;
   };
 
   private onKeyDown = (e: KeyboardEvent): void => {
-    if (e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.isComposing) return;
     const now = e.timeStamp || performance.now();
+    const afterScan = this.suffixUntil !== null && now <= this.suffixUntil;
+
+    if (e.ctrlKey || e.altKey || e.metaKey) {
+      // Some scanners end with Ctrl+J or Ctrl+M (line feed, carriage return):
+      // Chrome would open the downloads page.
+      if (afterScan && e.ctrlKey && (e.code === 'KeyJ' || e.code === 'KeyM')) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      return;
+    }
 
     if (e.key === 'Enter' || e.key === 'Tab' || e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Tab') {
-      if (this.burst && now - this.burst.times[this.burst.times.length - 1] <= this.opts.resetGap) {
-        if (this.finish(e.key === 'Tab' ? 'tab' : 'enter')) {
+      const b = this.burst;
+      if (b && now - b.times[b.times.length - 1] <= SUFFIX_WAIT_MS) {
+        if (this.finish(e.key === 'Tab' || e.code === 'Tab' ? 'tab' : 'enter')) {
           e.preventDefault();
           e.stopPropagation();
+          this.suffixUntil = now + SECOND_SUFFIX_MS;
         }
-      } else {
-        this.burst = null;
+        return;
+      }
+      if (b) this.finish('none');
+      if (afterScan) {
+        // The scanner's own Enter after its scan already ended.
+        e.preventDefault();
+        e.stopPropagation();
+        this.suffixUntil = now + SECOND_SUFFIX_MS;
       }
       return;
     }
 
     const ch = charFromEvent(e);
     if (ch === null) return;
+    this.suffixUntil = null;
 
     const b = this.burst;
     if (!b || now - b.times[b.times.length - 1] > this.opts.resetGap) {
       // A new burst: the last one is settled first (a scan without Enter, or
       // typing whose held-back keys go in before this one).
       if (b) this.finish('none');
+      this.suffixUntil = null;
       const target = editable(e.target);
       this.burst = {
         chars: [ch],
@@ -314,17 +382,18 @@ export class ScannerService {
         valueBefore: target?.value ?? '',
         selStart: target?.selectionStart ?? null,
         held: [],
-        holding: false,
       };
     } else {
       // A key at scanner speed into a field is held back: a scan then never
       // types into the field, so the screen is not redrawn for every digit
-      // (that is what made long scanning sessions slow down and stall).
+      // (that is what made long scanning sessions slow down and stall). A
+      // slower key means a person is typing: what was held goes in first.
       const fast = now - b.times[b.times.length - 1] <= this.opts.maxAvgGap;
-      if (b.target && (b.holding || fast) && e.key.length === 1) {
+      if (b.target && fast && e.key.length === 1) {
         e.preventDefault();
         b.held.push(e.key);
-        b.holding = true;
+      } else {
+        this.flush(b);
       }
       b.chars.push(ch);
       b.times.push(now);

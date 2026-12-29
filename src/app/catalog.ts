@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals';
-import { checkBarcode } from '../core/barcode';
+import { barcodeVariants } from '../core/barcode';
 import { matchesQuery, normalizeForSearch } from '../core/text';
 import { db } from '../db/db';
 import type { Barcode, Category, Product } from '../db/types';
@@ -57,12 +57,12 @@ export function barcodesOf(productId: string): Barcode[] {
 }
 
 export function lookupBarcode(raw: string): { product: Product; barcode: Barcode } | null {
-  const check = checkBarcode(raw);
-  if (!check.ok) return null;
-  const barcode = barcodes.get(check.code);
-  if (!barcode) return null;
-  const product = products.get(barcode.productId);
-  return product ? { product, barcode } : null;
+  for (const code of barcodeVariants(raw)) {
+    const barcode = barcodes.get(code);
+    const product = barcode ? products.get(barcode.productId) : undefined;
+    if (barcode && product) return { product, barcode };
+  }
+  return null;
 }
 
 export function allProducts(): Product[] {
