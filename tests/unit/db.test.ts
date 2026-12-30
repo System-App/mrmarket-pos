@@ -9,6 +9,7 @@ import { createCustomer, recordPayment, writeOffDebt, agingOf, customerStatement
 import { receiveStock, startCount, setCountLine, applyCount, averageCost, setStock } from '../../src/db/stock';
 import { buildBackup, parseBackup, restoreEnvelope, BackupError } from '../../src/db/backup';
 import { verifyIntegrity } from '../../src/db/integrity';
+import { addNewCategories, createCategory, deleteCategory, OFFERED_KEY } from '../../src/db/categories';
 import type { CartLine, User } from '../../src/db/types';
 import type { Actor } from '../../src/db/common';
 
@@ -342,5 +343,62 @@ describe('setting stock from the product window', () => {
     await setStock(p.id, 10000, actor);
     const adjust = (await db.stockMoves.where('productId').equals(p.id).toArray()).filter((m) => m.type === 'adjust');
     expect(adjust).toHaveLength(0);
+  });
+});
+
+describe('categories from an update', () => {
+  const NEW = ['دایبی منداڵان', 'بابەتی مجەمیدە', 'بابەتی قوتوو'];
+  const names = async () => (await db.categories.orderBy('order').toArray()).map((c) => c.name);
+
+  /** A shop set up before the update: the old twelve categories, nothing offered. */
+  async function oldShop() {
+    for (const c of await db.categories.toArray()) {
+      if (NEW.includes(c.name)) await db.categories.delete(c.id);
+      if (c.name === 'هی تر') await db.categories.put({ ...c, order: 12 });
+    }
+    await db.meta.delete(OFFERED_KEY);
+  }
+
+  it('a new shop has them before "هی تر" and gets nothing twice', async () => {
+    const list = await names();
+    expect(list.slice(-4)).toEqual([...NEW, 'هی تر']);
+    expect(await addNewCategories()).toEqual([]);
+    expect(await names()).toEqual(list);
+  });
+
+  it('a shop in use gets them once, keeps its own order, and a deleted one stays deleted', async () => {
+    await oldShop();
+    const before = await db.categories.toArray();
+    const p = await createProduct(
+      { name: 'شیر', categoryId: before[1].id, price: 1000, cost: 0, unit: 'pc', minStockMilli: 0, expiry: null, quick: false, icon: null, color: null, image: null, active: true },
+      [{ code: '5901234123457', packSize: 1, packPrice: null }],
+      0,
+      actor,
+    );
+    expect(await addNewCategories()).toEqual(NEW);
+    const list = await names();
+    expect(list).toHaveLength(15);
+    expect(list.slice(-4)).toEqual([...NEW, 'هی تر']);
+    expect(list.slice(0, 11)).toEqual(before.filter((c) => c.name !== 'هی تر').sort((a, b) => a.order - b.order).map((c) => c.name));
+    expect(new Set((await db.categories.toArray()).map((c) => c.order)).size).toBe(15);
+    expect((await db.products.get(p.id))?.categoryId).toBe(before[1].id);
+    expect((await db.audit.toArray()).filter((a) => a.action === 'category_change')).toHaveLength(3);
+
+    expect(await addNewCategories()).toEqual([]);
+    const frozen = (await db.categories.toArray()).find((c) => c.name === 'بابەتی مجەمیدە')!;
+    await deleteCategory(frozen.id, actor);
+    expect(await addNewCategories()).toEqual([]);
+    expect(await names()).not.toContain('بابەتی مجەمیدە');
+  });
+
+  it('skips one the manager already made under another name, and leaves a moved "هی تر" alone', async () => {
+    await oldShop();
+    const other = (await db.categories.toArray()).find((c) => c.name === 'هی تر')!;
+    await db.categories.put({ ...other, order: 0 });
+    await createCategory({ name: 'مجەمیدە', icon: 'snowflake', color: '#000' }, actor);
+    expect(await addNewCategories()).toEqual(['دایبی منداڵان', 'بابەتی قوتوو']);
+    const list = await names();
+    expect(list[0]).toBe('هی تر');
+    expect(list.slice(-3)).toEqual(['مجەمیدە', 'دایبی منداڵان', 'بابەتی قوتوو']);
   });
 });

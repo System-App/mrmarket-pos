@@ -3,6 +3,7 @@ import type { PermissionSet } from '../core/permissions';
 import { cleanText } from '../core/text';
 import { db, DEFAULT_SETTINGS, getMeta, newId, setMeta } from './db';
 import { audit, fail, put, type Actor } from './common';
+import { NEW_CATEGORIES, OFFERED_KEY } from './categories';
 import type { Category, Settings, User } from './types';
 
 export const USER_COLORS = ['#0033A6', '#FD7E03', '#12A150', '#8B3FD9', '#E5383B', '#0E9AA7', '#C2185B', '#5D6D7E'];
@@ -19,7 +20,8 @@ export const DEFAULT_CATEGORIES: Omit<Category, 'id'>[] = [
   { name: 'شامپۆ و جوانکاری', icon: 'sparkles', color: '#8B3FD9', order: 9 },
   { name: 'بۆن', icon: 'flower-2', color: '#E91E63', order: 10 },
   { name: 'پلاستیک و پەرداخ', icon: 'cup-soda', color: '#0033A6', order: 11 },
-  { name: 'هی تر', icon: 'shopping-basket', color: '#5D6D7E', order: 12 },
+  ...NEW_CATEGORIES.map(({ name, icon, color }, i) => ({ name, icon, color, order: 12 + i })),
+  { name: 'هی تر', icon: 'shopping-basket', color: '#5D6D7E', order: 12 + NEW_CATEGORIES.length },
 ];
 
 export async function isInitialized(): Promise<boolean> {
@@ -65,6 +67,7 @@ export async function setupSystem(input: SetupInput): Promise<{ manager: User; r
   await db.transaction('rw', [db.users, db.meta, db.categories, db.audit, db.outbox], async () => {
     await put(db.users, manager);
     for (const c of DEFAULT_CATEGORIES) await put(db.categories, { ...c, id: newId() });
+    await setMeta(OFFERED_KEY, NEW_CATEGORIES.map((c) => c.name));
     await setMeta('settings', settings);
     await setMeta('recovery', recoveryHash);
     await setMeta('installedAt', now);

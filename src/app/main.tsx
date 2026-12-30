@@ -4,6 +4,7 @@ import { effect } from '@preact/signals';
 import { App, DuplicateWindow } from './App';
 import { initialized, installPrompt, loadSettings, now, online, clockWarning, settings, toast, updateSettings, type InstallPromptEvent } from './state';
 import { isInitialized } from '../db/users';
+import { addNewCategories } from '../db/categories';
 import { optionsForSpeed, scanner, speedForMeasured } from '../services/scanner';
 import { installTouchKeyboardPolicy } from '../services/touchKeyboard';
 import { justUpdated, startUpdateWatch } from '../services/updates';
@@ -54,6 +55,8 @@ async function boot(): Promise<void> {
   await db.open();
   initialized.value = await isInitialized();
   await loadSettings();
+  // Categories that came with an update reach a shop already in use, once.
+  if (initialized.value) await addNewCategories().catch(() => undefined);
   // The scanner speed follows the settings, also when changed on the scanner test screen.
   effect(() => scanner.configure(optionsForSpeed(settings.value.scanner)));
   // What counts as a code already in the system, so a slow scanner's scan of it
